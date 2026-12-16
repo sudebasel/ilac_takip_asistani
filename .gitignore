@@ -1,0 +1,25 @@
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+venv/
+.venv/
+*.egg-info/
+
+# Runtime uploads & local logs (keep sample images)
+python-goruntu-isleme/data/uploads/*
+!python-goruntu-isleme/data/uploads/.gitkeep
+
+# Android / Kotlin
+android-kotlin/.gradle/
+android-kotlin/local.properties
+android-kotlin/.idea/
+android-kotlin/build/
+android-kotlin/app/build/
+android-kotlin/*.iml
+android-kotlin/.cxx/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
