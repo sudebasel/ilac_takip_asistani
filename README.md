@@ -9,9 +9,15 @@ Yaşlı bireyler (babaanne/dede) ve bakıcıları için geliştirilmiş, **Gör�
 
 ## Klasör Yapısı
 - `python-goruntu-isleme/` : OpenCV görüntü işleme, OCR ilaç adı tanıma, Flask API ve Jupyter Notebook analiz defterleri
-- `android-kotlin/` : Android Studio (Kotlin) mobil uygulaması *(2. Gün eklenecek)*
+- `android-kotlin/` : Android Studio (Kotlin) mobil uygulaması (kamera, Python OCR API istemcisi, saatli fotoğraflı bildirim ve sesli Babaanne ekranı)
 
 ## Geliştirme Takvimi
-- **1. Gün:** Python OpenCV görüntü işleme boru hattı, OCR ilaç adı çıkarımı, Flask API ve test notebook'u
-- **2. Gün:** Android Kotlin mobil uygulama (kamera, API bağlantısı, saatli fotoğraflı bildirim)
+- **1. Gün (Tamamlandı):** Python OpenCV görüntü işleme boru hattı, OCR ilaç adı çıkarımı, Flask API ve test notebook'u
+- **2. Gün (Tamamlandı):** Android Kotlin mobil uygulama (kamera/galeri, `/analyze-box` OCR bağlantısı, `AlarmManager` + `BigPictureStyle` fotoğraflı bildirim, `TextToSpeech` sesli uyarı)
 - **3. Gün:** Jupyter Notebook raporlama & grafik paneli, uçtan uca demo ve dokümantasyon
+
+## Çalıştırma (Mobil + Python Bağlantısı)
+1. `python-goruntu-isleme/01_goruntu_isleme_test.ipynb` içinde Flask sunucusunu başlatın (`port 5000`).
+2. Android Studio ile `android-kotlin/` klasörünü açıp çalıştırın.
+   - **Emülatörde:** Sunucu adresi olarak `http://10.0.2.2:5000` kullanın.
+   - **USB ile gerçek telefonda:** `adb reverse tcp:5000 tcp:5000` çalıştırıp `http://127.0.0.1:5000` kullanın.
