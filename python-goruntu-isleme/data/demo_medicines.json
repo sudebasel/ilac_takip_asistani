@@ -1,0 +1,28 @@
+[
+  {
+    "id": "demo-alveres",
+    "ilac_adi": "ALVERES",
+    "saatler": [
+      "08:00"
+    ],
+    "doz": "1 Adet",
+    "not": "Sabah aç karnına",
+    "baskin_renk": {
+      "ad": "Mavi",
+      "hex": "#1A5FA5"
+    }
+  },
+  {
+    "id": "demo-cipralex",
+    "ilac_adi": "CIPRALEX",
+    "saatler": [
+      "20:00"
+    ],
+    "doz": "1 Adet",
+    "not": "Akşam yemekten sonra",
+    "baskin_renk": {
+      "ad": "Yeşil",
+      "hex": "#2D8255"
+    }
+  }
+]

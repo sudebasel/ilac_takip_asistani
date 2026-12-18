@@ -6,9 +6,13 @@ venv/
 .venv/
 *.egg-info/
 
-# Runtime uploads & local logs (keep sample images)
+# Runtime uploads & local logs (keep sample images & demo files)
 python-goruntu-isleme/data/uploads/*
 !python-goruntu-isleme/data/uploads/.gitkeep
+python-goruntu-isleme/data/previews/*
+!python-goruntu-isleme/data/previews/.gitkeep
+python-goruntu-isleme/data/logs.json
+python-goruntu-isleme/data/medicines.json
 
 # Android / Kotlin
 android-kotlin/.gradle/
@@ -23,4 +27,6 @@ android-kotlin/.cxx/
 .DS_Store
 Thumbs.db
 .vscode/
+.idea/
+/gradle.properties
 .idea/
