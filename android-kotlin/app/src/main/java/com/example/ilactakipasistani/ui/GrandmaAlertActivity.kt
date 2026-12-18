@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.ilactakipasistani.R
 import com.example.ilactakipasistani.alarm.AlarmHelper
+import com.example.ilactakipasistani.alarm.AlarmSoundService
 import com.example.ilactakipasistani.data.MedicineStorage
 import com.example.ilactakipasistani.model.MedicineItem
 import com.example.ilactakipasistani.network.ApiClient
@@ -60,12 +61,14 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnSpeakAgain.setOnClickListener { speakReminder(med) }
 
         btnTaken.setOnClickListener {
+            AlarmSoundService.stop(this)
             recordStatus(med, statusApi = "icildi", statusUi = "İçildi")
             Toast.makeText(this, "Harika! ${med.name} içildi olarak kaydedildi.", Toast.LENGTH_LONG).show()
             finish()
         }
 
         btnSnooze.setOnClickListener {
+            AlarmSoundService.stop(this)
             recordStatus(med, statusApi = "ertelendi", statusUi = "15 Dk Ertelendi")
             AlarmHelper.scheduleTestInSeconds(this, med, seconds = 15 * 60)
             Toast.makeText(this, "15 dakika sonra tekrar hatırlatılacak.", Toast.LENGTH_LONG).show()
@@ -73,6 +76,7 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         btnMissed.setOnClickListener {
+            AlarmSoundService.stop(this)
             recordStatus(med, statusApi = "icilmedi", statusUi = "İçilmedi")
             Toast.makeText(this, "${med.name} içilmedi olarak raporlandı.", Toast.LENGTH_LONG).show()
             finish()
@@ -96,9 +100,15 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun recordStatus(med: MedicineItem, statusApi: String, statusUi: String) {
         MedicineStorage.updateStatus(this, med.id, statusUi)
-        val baseUrl = MedicineStorage.getServerUrl(this)
+        val savedUrl = MedicineStorage.getServerUrl(this)
         ioExecutor.execute {
-            ApiClient.sendLog(baseUrl, med.name, med.time, statusApi)
+            if (!ApiClient.sendLog(savedUrl, med.name, med.time, statusApi)) {
+                val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
+                if (workingUrl != null) {
+                    MedicineStorage.setServerUrl(this, workingUrl)
+                    ApiClient.sendLog(workingUrl, med.name, med.time, statusApi)
+                }
+            }
         }
     }
 

@@ -36,6 +36,7 @@ object AlarmHelper {
     fun cancelAlarm(context: Context, medicineId: String) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(buildPendingIntent(context, medicineId))
+        AlarmSoundService.stop(context)
     }
 
     private fun scheduleAt(context: Context, medicineId: String, triggerAtMillis: Long) {

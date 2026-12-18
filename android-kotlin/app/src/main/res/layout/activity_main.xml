@@ -22,40 +22,14 @@
         android:textColor="@color/text_muted"
         android:textSize="13sp" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_card"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="10dp">
-
-        <EditText
-            android:id="@+id/etServerUrl"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="Python API (örn. http://127.0.0.1:5000)"
-            android:inputType="textUri"
-            android:singleLine="true"
-            android:textSize="13sp" />
-
-        <Button
-            android:id="@+id/btnTestConnection"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:text="Bağlan"
-            android:textSize="12sp" />
-    </LinearLayout>
-
     <TextView
         android:id="@+id/tvConnectionStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Sunucu: Kontrol edilmedi (USB: 127.0.0.1:5000 | Emülatör: 10.0.2.2:5000)"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_card"
+        android:padding="10dp"
+        android:text="Python sunucusuna bağlanılıyor..."
         android:textColor="@color/text_muted"
         android:textSize="12sp" />
 
@@ -68,6 +42,17 @@
         android:text="+ Yeni İlaç Ekle (Fotoğraflı)"
         android:textColor="#FFFFFF"
         android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/btnWeeklyReport"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/primary_teal"
+        android:text="Haftalık Rapor"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
         android:textStyle="bold" />
 
     <TextView

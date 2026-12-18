@@ -159,11 +159,21 @@ class AddMedicineActivity : AppCompatActivity() {
             return
         }
 
-        val baseUrl = MedicineStorage.getServerUrl(this)
+        val savedUrl = MedicineStorage.getServerUrl(this)
         tvOcrResult.text = "Python OpenCV + OCR görüntüyü işliyor..."
 
         ioExecutor.execute {
-            val result = ApiClient.analyzeBox(baseUrl, file)
+            var baseUrl = savedUrl
+            var result = ApiClient.analyzeBox(baseUrl, file)
+            if (!result.success) {
+                // Sunucu adresi değişmiş olabilir; bilinen adresleri otomatik dene.
+                val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
+                if (workingUrl != null) {
+                    MedicineStorage.setServerUrl(this, workingUrl)
+                    baseUrl = workingUrl
+                    result = ApiClient.analyzeBox(baseUrl, file)
+                }
+            }
             runOnUiThread {
                 if (result.success) {
                     detectedColorName = result.colorName
@@ -207,9 +217,15 @@ class AddMedicineActivity : AppCompatActivity() {
         MedicineStorage.addOrUpdate(this, item)
         AlarmHelper.scheduleDailyAlarm(this, item)
 
-        val baseUrl = MedicineStorage.getServerUrl(this)
+        val savedUrl = MedicineStorage.getServerUrl(this)
         ioExecutor.execute {
-            ApiClient.registerMedicine(baseUrl, item)
+            if (!ApiClient.registerMedicine(savedUrl, item)) {
+                val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
+                if (workingUrl != null) {
+                    MedicineStorage.setServerUrl(this, workingUrl)
+                    ApiClient.registerMedicine(workingUrl, item)
+                }
+            }
         }
 
         Toast.makeText(this, "${item.name} saat $timeText için kaydedildi!", Toast.LENGTH_LONG).show()

@@ -20,19 +20,47 @@ data class AnalyzeResult(
     val errorMessage: String = ""
 )
 
+data class UsageLog(
+    val medicineName: String,
+    val date: String,
+    val status: String
+)
+
 object ApiClient {
 
-    fun checkHealth(baseUrl: String): Boolean {
+    // Uygulama açılınca sırayla denenecek sunucu adresleri
+    private val CANDIDATE_URLS = listOf(
+        "http://10.0.2.2:5000",    // Android Emülatör -> bilgisayardaki Flask
+        "http://127.0.0.1:5000"    // USB telefon + adb reverse tcp:5000 tcp:5000
+    )
+
+    fun checkHealth(baseUrl: String, timeoutMs: Int = 4000): Boolean {
         return try {
-            val conn = (URL("$baseUrl/health").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("${baseUrl.trimEnd('/')}/health").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 4000
-                readTimeout = 4000
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
             }
-            conn.responseCode == 200
+            val ok = conn.responseCode == 200
+            conn.disconnect()
+            ok
         } catch (_: Exception) {
             false
         }
+    }
+
+    /** Kayıtlı adres ve bilinen adresleri dener; çalışan ilk adresi döndürür. */
+    fun discoverBaseUrl(savedUrl: String = ""): String? {
+        val candidates = LinkedHashSet<String>()
+        val normalizedSaved = savedUrl.trim().trimEnd('/')
+        if (normalizedSaved.isNotEmpty()) candidates.add(normalizedSaved)
+        candidates.addAll(CANDIDATE_URLS)
+        for (url in candidates) {
+            if (checkHealth(url, timeoutMs = 1500)) {
+                return url
+            }
+        }
+        return null
     }
 
     fun analyzeBox(baseUrl: String, imageFile: File): AnalyzeResult {
@@ -105,6 +133,39 @@ object ApiClient {
             put("durum", status)
         }
         return postJson("$baseUrl/logs", payload)
+    }
+
+    /** Sunucudaki tüm kullanım kayıtlarını getirir. Hata olursa null döner. */
+    fun fetchLogs(baseUrl: String): List<UsageLog>? {
+        return try {
+            val conn = (URL("${baseUrl.trimEnd('/')}/logs").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return null
+            }
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val arr = JSONObject(text).optJSONArray("logs") ?: JSONArray()
+            val logs = mutableListOf<UsageLog>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                logs.add(
+                    UsageLog(
+                        medicineName = obj.optString("ilac_adi", "").trim().uppercase(),
+                        date = obj.optString("tarih", ""),
+                        status = obj.optString("durum", "").trim().lowercase()
+                    )
+                )
+            }
+            logs
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun postJson(urlStr: String, body: JSONObject): Boolean {

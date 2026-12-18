@@ -1,13 +1,18 @@
 package com.example.ilactakipasistani.ui
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
-import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,12 +28,20 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var etServerUrl: EditText
     private lateinit var tvConnectionStatus: TextView
     private lateinit var tvEmptyState: TextView
     private lateinit var rvMedicines: RecyclerView
     private lateinit var adapter: MedicineAdapter
     private val ioExecutor = Executors.newSingleThreadExecutor()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var isCheckingConnection = false
+
+    private val connectionRetryRunnable = object : Runnable {
+        override fun run() {
+            autoConnectToServer()
+        }
+    }
 
     private val requestNotificationPerm = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -38,15 +51,12 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        etServerUrl = findViewById(R.id.etServerUrl)
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         tvEmptyState = findViewById(R.id.tvEmptyState)
         rvMedicines = findViewById(R.id.rvMedicines)
 
-        val btnTestConnection: Button = findViewById(R.id.btnTestConnection)
         val btnAddMedicine: Button = findViewById(R.id.btnAddMedicine)
-
-        etServerUrl.setText(MedicineStorage.getServerUrl(this))
+        val btnWeeklyReport: Button = findViewById(R.id.btnWeeklyReport)
 
         adapter = MedicineAdapter(
             items = emptyList(),
@@ -73,23 +83,38 @@ class MainActivity : AppCompatActivity() {
         rvMedicines.layoutManager = LinearLayoutManager(this)
         rvMedicines.adapter = adapter
 
-        btnTestConnection.setOnClickListener {
-            val url = etServerUrl.text.toString().trim()
-            MedicineStorage.setServerUrl(this, url)
-            checkServerConnection(MedicineStorage.getServerUrl(this))
-        }
-
         btnAddMedicine.setOnClickListener {
-            MedicineStorage.setServerUrl(this, etServerUrl.text.toString())
             startActivity(Intent(this, AddMedicineActivity::class.java))
         }
 
+        btnWeeklyReport.setOnClickListener {
+            startActivity(Intent(this, ReportActivity::class.java))
+        }
+
         askNotificationPermissionIfNeeded()
+        askExactAlarmPermissionIfNeeded()
+        rescheduleSavedMedicineAlarms()
+        autoConnectToServer()
+    }
+
+    private fun rescheduleSavedMedicineAlarms() {
+        // Uygulama yeniden açıldığında / cihaz yeniden başladığında alarmlar kaybolmasın.
+        MedicineStorage.getMedicines(this).forEach { med ->
+            AlarmHelper.scheduleDailyAlarm(this, med)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshList()
+        // Ekrana her dönüldüğünde bağlantıyı tazele; kopmuşsa otomatik yeniden dene.
+        mainHandler.removeCallbacks(connectionRetryRunnable)
+        mainHandler.post(connectionRetryRunnable)
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(connectionRetryRunnable)
+        super.onDestroy()
     }
 
     private fun refreshList() {
@@ -98,15 +123,24 @@ class MainActivity : AppCompatActivity() {
         tvEmptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun checkServerConnection(baseUrl: String) {
-        tvConnectionStatus.text = "Sunucuya bağlanılıyor: $baseUrl ..."
+    private fun autoConnectToServer() {
+        if (isCheckingConnection) return
+        isCheckingConnection = true
+        tvConnectionStatus.text = "Python sunucusuna bağlanılıyor..."
+
         ioExecutor.execute {
-            val ok = ApiClient.checkHealth(baseUrl)
+            val workingUrl = ApiClient.discoverBaseUrl(MedicineStorage.getServerUrl(this))
             runOnUiThread {
-                tvConnectionStatus.text = if (ok) {
-                    "Bağlantı BAŞARILI: $baseUrl (Python OpenCV API aktif)"
+                isCheckingConnection = false
+                if (workingUrl != null) {
+                    MedicineStorage.setServerUrl(this, workingUrl)
+                    tvConnectionStatus.text =
+                        "Bağlantı BAŞARILI: $workingUrl (Python OpenCV API aktif)"
+                    mainHandler.removeCallbacks(connectionRetryRunnable)
                 } else {
-                    "Bağlanılamadı: $baseUrl — Jupyter'de Flask açık mı?"
+                    tvConnectionStatus.text =
+                        "Sunucu bulunamadı, otomatik tekrar deneniyor... (Flask açık mı?)"
+                    mainHandler.postDelayed(connectionRetryRunnable, 3000)
                 }
             }
         }
@@ -120,6 +154,23 @@ class MainActivity : AppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 requestNotificationPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    private fun askExactAlarmPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    // Ayar ekranı açılamazsa AlarmHelper'daki yaklaşık alarm yedeği kullanılır.
+                }
             }
         }
     }
