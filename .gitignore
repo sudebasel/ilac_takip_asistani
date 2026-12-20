@@ -30,3 +30,6 @@ Thumbs.db
 .idea/
 /gradle.properties
 .idea/
+
+# Derlenmiş APK kopyaları
+*.apk

@@ -145,7 +145,7 @@ object ApiClient {
                 doInput = true
                 useCaches = false
                 connectTimeout = 10000
-                readTimeout = 60000
+                readTimeout = 120000
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             }
 
