@@ -1,0 +1,15 @@
+.git
+.gitignore
+.idea
+android-kotlin
+**/__pycache__
+**/*.pyc
+**/.ipynb_checkpoints
+python-goruntu-isleme/data
+python-goruntu-isleme/*.ipynb
+python-goruntu-isleme/demo_uctan_uca.py
+python-goruntu-isleme/usage_analyzer.py
+python-goruntu-isleme/test_day1.py
+README.md
+Dockerfile
+.dockerignore

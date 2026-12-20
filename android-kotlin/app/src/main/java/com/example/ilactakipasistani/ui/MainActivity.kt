@@ -28,7 +28,6 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var tvConnectionStatus: TextView
     private lateinit var tvEmptyState: TextView
     private lateinit var rvMedicines: RecyclerView
     private lateinit var adapter: MedicineAdapter
@@ -51,7 +50,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         tvEmptyState = findViewById(R.id.tvEmptyState)
         rvMedicines = findViewById(R.id.rvMedicines)
 
@@ -126,7 +124,6 @@ class MainActivity : AppCompatActivity() {
     private fun autoConnectToServer() {
         if (isCheckingConnection) return
         isCheckingConnection = true
-        tvConnectionStatus.text = "Python sunucusuna bağlanılıyor..."
 
         ioExecutor.execute {
             val workingUrl = ApiClient.discoverBaseUrl(MedicineStorage.getServerUrl(this))
@@ -134,12 +131,8 @@ class MainActivity : AppCompatActivity() {
                 isCheckingConnection = false
                 if (workingUrl != null) {
                     MedicineStorage.setServerUrl(this, workingUrl)
-                    tvConnectionStatus.text =
-                        "Bağlantı BAŞARILI: $workingUrl (Python OpenCV API aktif)"
                     mainHandler.removeCallbacks(connectionRetryRunnable)
                 } else {
-                    tvConnectionStatus.text =
-                        "Sunucu bulunamadı, otomatik tekrar deneniyor... (Flask açık mı?)"
                     mainHandler.postDelayed(connectionRetryRunnable, 3000)
                 }
             }

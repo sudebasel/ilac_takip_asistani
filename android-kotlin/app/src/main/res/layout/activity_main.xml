@@ -14,25 +14,6 @@
         android:textSize="24sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="Kutu fotoğrafını çek, OpenCV okusun, saatinde fotoğraflı bildirim gelsin."
-        android:textColor="@color/text_muted"
-        android:textSize="13sp" />
-
-    <TextView
-        android:id="@+id/tvConnectionStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_card"
-        android:padding="10dp"
-        android:text="Python sunucusuna bağlanılıyor..."
-        android:textColor="@color/text_muted"
-        android:textSize="12sp" />
-
     <Button
         android:id="@+id/btnAddMedicine"
         android:layout_width="match_parent"

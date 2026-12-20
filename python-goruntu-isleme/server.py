@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import socket
+import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +16,8 @@ from flask import Flask, jsonify, request, send_from_directory
 from image_processor import analyze_image_file
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+# Azure App Service'te kalıcı disk /home'dir; yerelde proje içindeki data klasörü kullanılır.
+DATA_DIR = Path(os.environ.get("ILAC_DATA_DIR", str(BASE_DIR / "data"))).resolve()
 UPLOADS_DIR = DATA_DIR / "uploads"
 PREVIEWS_DIR = DATA_DIR / "previews"
 MEDICINES_FILE = DATA_DIR / "medicines.json"
@@ -144,5 +148,31 @@ def serve_upload(filename: str) -> Any:
     return send_from_directory(UPLOADS_DIR, filename)
 
 
+# --- Otomatik sunucu keşfi (aynı Wi-Fi ağındaki telefon için UDP broadcast) ---
+DISCOVERY_PORT = 5001
+DISCOVERY_MESSAGE = b"ILAC_TAKIP_DISCOVER"
+DISCOVERY_REPLY = json.dumps(
+    {"service": "ilac-goruntu-isleme-api", "port": 5000}
+).encode("utf-8")
+
+
+def _discovery_responder() -> None:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("0.0.0.0", DISCOVERY_PORT))
+    while True:
+        try:
+            data, addr = sock.recvfrom(256)
+            if data.strip() == DISCOVERY_MESSAGE:
+                sock.sendto(DISCOVERY_REPLY, addr)
+        except OSError:
+            continue
+
+
+def start_discovery_responder() -> None:
+    threading.Thread(target=_discovery_responder, daemon=True).start()
+
+
 if __name__ == "__main__":
+    start_discovery_responder()
     app.run(host="0.0.0.0", port=5000, debug=False)

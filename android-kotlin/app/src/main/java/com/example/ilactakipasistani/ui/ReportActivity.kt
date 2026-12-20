@@ -58,7 +58,7 @@ class ReportActivity : AppCompatActivity() {
             if (workingUrl == null) {
                 runOnUiThread {
                     tvReportStatus.text =
-                        "Sunucuya ulaşılamadı. Flask API'nin açık olduğundan emin olun."
+                        "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin."
                 }
                 return@execute
             }

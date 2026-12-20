@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: ilac-takip-api-sude
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ILAC_DATA_DIR
+        value: /data

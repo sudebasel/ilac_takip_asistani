@@ -92,13 +92,13 @@ jupyter notebook
 3. Telefonu USB ile bağla (geliştirici seçenekleri + USB hata ayıklama açık) veya emülatör başlat.
 4. **Run** ile uygulamayı çalıştır.
 
-Uygulama açıldığında Python API adresini **otomatik olarak bulur** ve bağlanır (emülatör için `http://10.0.2.2:5000`, USB telefon için `http://127.0.0.1:5000` sırayla denenir; bulunamazsa 3 saniyede bir tekrar dener). Kullanıcının adres yazmasına gerek yoktur.
+Uygulama açıldığında Python API adresini **otomatik olarak bulur** ve arka planda sessizce bağlanır: önce cihazda kayıtlı çalışan adres, sonra aynı Wi-Fi ağında UDP broadcast keşfi (5001 portu), ardından emülatör (`http://10.0.2.2:5000`) ve USB (`http://127.0.0.1:5000`) adresleri denenir; bulunamazsa 3 saniyede bir tekrar dener. Kullanıcının adres yazmasına gerek yoktur.
 
-| Ortam | Adres (otomatik denenir) |
+| Ortam | Nasıl bağlanır? |
 |---|---|
-| USB ile gerçek telefon | `http://127.0.0.1:5000` (bilgisayarda `adb reverse tcp:5000 tcp:5000` çalıştır) |
-| Android Emülatör | `http://10.0.2.2:5000` |
-| Aynı Wi-Fi'deki telefon | `http://<bilgisayarin-LAN-IP>:5000` (uygulama içinden otomatik bulunmaz; cihazda kayıtlı adres olarak ayarlanabilir) |
+| Aynı Wi-Fi'deki gerçek telefon | Uygulama UDP broadcast ile bilgisayarın LAN IP'sini kendisi bulur (bilgisayarda `python server.py` açık olmalı; Windows Güvenlik Duvarı'nda Python'a izin verilmeli) |
+| USB ile gerçek telefon | Bilgisayarda `adb reverse tcp:5000 tcp:5000` çalıştır; uygulama `http://127.0.0.1:5000` adresini otomatik dener |
+| Android Emülatör | `http://10.0.2.2:5000` otomatik denenir |
 
 ## Flask API Uç Noktaları
 
@@ -112,7 +112,20 @@ Uygulama açıldığında Python API adresini **otomatik olarak bulur** ve bağl
 | `POST` | `/logs` | Kullanım kaydı ekler (`ilac_adi`, `planlanan_saat`, `durum`, `tarih`) — `durum`: `icildi`, `icilmedi`, `ertelendi` |
 | `GET` | `/uploads/<dosya>` | Yüklenen fotoğrafı sunar |
 
+### Render Üzerinde Genel Sunucu (telefonda internet ile çalışma)
+
+Flask API, `Dockerfile` ve `render.yaml` ile Render üzerinde yayınlanabilir:
+
+- Genel adres: `https://ilac-takip-api-sude.onrender.com`
+- Render ücretsiz planı 512 MB RAM ve düşük CPU verir; 15 dakika hareketsizlikten sonra servis uyur, ilk istek 30-60 saniye sürebilir.
+- Kalıcı veriler Render'da `/data` dizinindedir (`ILAC_DATA_DIR=/data`). Ücretsiz planda servis yeniden başlatılırsa bu dizin sıfırlanabilir; yerel `data/` klasöründeki demo verileri korunur.
+- Android uygulaması önce kayıtlı adresi, aynı Wi-Fi'deki yerel sunucuyu, emülatör/USB adreslerini dener; hiçbiri yoksa Render adresine otomatik bağlanır.
+
+Render'da deploy etmek için GitHub deposundaki `render.yaml` Blueprint olarak kullanılır (Render Panel → **New + → Blueprint** → depoyu seç → **Apply**). Alternatif olarak depo kökündeki "Deploy to Render" bağlantısı kullanılabilir.
+
 Veriler `python-goruntu-isleme/data/medicines.json` ve `data/logs.json` dosyalarında tutulur. Bu dosyalar ilk kayıt geldiğinde otomatik oluşur.
+
+Ayrıca aynı Wi-Fi ağındaki Android uygulamasının sunucuyu otomatik bulabilmesi için Flask sunucusu UDP `5001` portunda keşif isteklerini yanıtlar (`ILAC_TAKIP_DISCOVER` → sunucu adresi ve `5000` portu). Bu, HTTP API'den ayrı bir yardımcı servistir.
 
 ## 1. Gün: Görüntü İşleme ve OCR
 
@@ -192,8 +205,8 @@ Bu betik Android uygulamasının yaptığı çağrıların aynısını sırayla 
    ```powershell
    adb reverse tcp:5000 tcp:5000
    ```
-   (Emülatör kullanıyorsan uygulamada adres olarak `http://10.0.2.2:5000` yaz.)
-3. Android uygulamasını aç; uygulama açılışta Python API'yi otomatik bulur ve üstte "Bağlantı BAŞARILI" yazar. (Bulamazsa Flask'ın açık olduğundan emin ol; uygulama birkaç saniyede bir tekrar dener.)
+   (Wi-Fi ile bağlanacaksan aynı ağda olman yeterli; emülatör kullanıyorsan ayrıca bir şey yapmana gerek yok, uygulama adresi otomatik bulur.)
+3. Android uygulamasını aç; uygulama açılışta Python API'yi arka planda sessizce otomatik bulur ve bağlanır. (Bulamazsa birkaç saniyede bir tekrar dener; Flask'ın açık olduğundan emin ol.)
 4. **+ Yeni İlaç Ekle** → fotoğraf çek/seç → Python OpenCV + OCR ilaç adını okur → saati seç → kaydet.
 5. Listeden ilacı aç veya **Test Alarmı** ile 5 saniye içinde fotoğraflı bildirimi göster; bildirime tıklayıp **İçtim / 15 Dk Ertele / İçilmedi** seçeneklerinden birini işaretle. Bu durum `/logs`'a kaydedilir.
 6. `02_kullanim_analizi.ipynb` defterini çalıştır. Artık `data/logs.json` içinde gerçek kayıt olduğu için defter otomatik olarak **gerçek verileri** kullanır ve rapor/grafikleri günceller.

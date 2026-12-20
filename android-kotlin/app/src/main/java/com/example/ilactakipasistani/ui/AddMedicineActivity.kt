@@ -187,7 +187,7 @@ class AddMedicineActivity : AppCompatActivity() {
                         "Okunan İlaç: ${result.medicineName} (%$pct güven) • Kutu Rengi: ${result.colorName}"
                 } else {
                     tvOcrResult.text =
-                        "Python sunucusuna ulaşılamadı (${result.errorMessage}). Adı elle yazabilirsiniz."
+                        "Sunucuya ulaşılamadı (${result.errorMessage}). İnternet bağlantınızı kontrol edin veya adı elle yazabilirsiniz."
                 }
             }
         }
