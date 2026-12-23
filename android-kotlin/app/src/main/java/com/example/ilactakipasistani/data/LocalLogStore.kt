@@ -9,14 +9,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Cihazda tutulan kullanım kayıtları.
- *
- * Sunucuya (Render ücretsiz katmanı, internet kesintisi vb.) ulaşılamasa bile
- * "İçtim / 15 Dk Ertele / İçmedim" seçimleri burada saklanır; raporlar cihazdaki
- * kayıtlarla sunucudaki kayıtları birleştirerek gösterilir. Bağlantı kurulunca
- * yüklenmemiş kayıtlar sunucuya otomatik gönderilir.
- */
 data class LocalLogEntry(
     val medicineName: String,
     val date: String,
@@ -44,10 +36,6 @@ object LocalLogStore {
     private fun doseKey(name: String, date: String, time: String): String =
         "${name.trim().uppercase(trLocale)}|${date.trim()}|${time.trim()}"
 
-    /**
-     * Kullanım durumunu cihaza kaydeder. Aynı ilaç + gün + planlanan saat için
-     * daha önce kayıt varsa (ör. ertelendi → içildi) son kayıt geçerli olur.
-     */
     @Synchronized
     fun addLog(
         context: Context,
@@ -109,10 +97,6 @@ object LocalLogStore {
         saveEntries(context, updated)
     }
 
-    /**
-     * Sunucuya henüz gönderilememiş cihaz kayıtlarını yükler.
-     * Dönüş değeri başarıyla yüklenen kayıt sayısıdır.
-     */
     fun syncPendingLogs(context: Context, baseUrl: String): Int {
         if (baseUrl.isBlank()) return 0
         val pending = pendingLogs(context).take(100)
@@ -183,7 +167,6 @@ object LocalLogStore {
                 }
             )
         }
-        // commit: "İçtim" sonrası ekran kapansa bile kayıt kaybolmasın.
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_LOCAL_LOGS, arr.toString())
@@ -195,7 +178,6 @@ object LocalLogStore {
         val overflow = entries.size - MAX_STORED_LOGS
         val mutable = entries.toMutableList()
         var removed = 0
-        // Önce yüklenmiş eski kayıtları, yetmezse en eskileri sil.
         val iterator = mutable.listIterator()
         while (iterator.hasNext() && removed < overflow) {
             val entry = iterator.next()

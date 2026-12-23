@@ -1,16 +1,3 @@
-"""3. Gün uçtan uca demo betiği.
-
-Android uygulamasının Flask API'ye yaptığı çağrıların aynısını sırayla yapar:
-1. /health          -> API çalışıyor mu?
-2. /analyze-box     -> örnek ilaç kutusu fotoğrafını OpenCV + OCR ile analiz eder.
-3. /medicines       -> okunan ilacı kaydeder.
-4. /logs            -> son 7 gün için kullanım kayıtlarını gönderir (bir Salı günü "icilmedi").
-5. /logs (GET)      -> kayıtları çeker ve haftalık rapor + grafik üretir.
-
-Çalıştırma (python-goruntu-isleme klasöründe):
-    python demo_uctan_uca.py
-"""
-
 from __future__ import annotations
 
 import threading
@@ -106,7 +93,7 @@ def main() -> None:
     gonderilen = 0
     for offset in range(6, -1, -1):
         gun = bugun - timedelta(days=offset)
-        durum = "icilmedi" if gun.weekday() == 1 else "icildi"  # Salı günleri içilmedi
+        durum = "icilmedi" if gun.weekday() == 1 else "icildi"
         log_yaniti = requests.post(
             f"{BASE_URL}/logs",
             json={

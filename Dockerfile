@@ -6,7 +6,6 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# OpenCV ve OCR için gerekli sistem kütüphaneleri
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libglib2.0-0 \
@@ -21,5 +20,4 @@ RUN mkdir -p /data/uploads /data/previews
 
 EXPOSE 8000
 
-# Render PORT ortam değişkenini kendisi verir; yerelde 8000 kullanılır.
 CMD gunicorn --bind 0.0.0.0:${PORT:-8000} --timeout 600 --workers 1 --threads 2 server:app

@@ -36,14 +36,11 @@ data class UsageLog(
 
 object ApiClient {
 
-    // Uygulama açılınca sırayla denenecek sunucu adresleri
     private val CANDIDATE_URLS = listOf(
-        "http://10.0.2.2:5000",    // Android Emülatör -> bilgisayardaki Flask
-        "http://127.0.0.1:5000"    // USB telefon + adb reverse tcp:5000 tcp:5000
+        "http://10.0.2.2:5000",
+        "http://127.0.0.1:5000"
     )
 
-    // Render üzerinde çalışan genel (internet) sunucu.
-    // Telefon aynı Wi-Fi'de olmasa bile bu adres üzerinden bağlanabilir.
     private const val CLOUD_BASE_URL = "https://ilac-takip-api-sude.onrender.com"
 
     private const val DISCOVERY_PORT = 5001
@@ -65,11 +62,6 @@ object ApiClient {
         }
     }
 
-    /**
-     * Aynı Wi-Fi ağında UDP broadcast ile Flask sunucusunu arar.
-     * Sunucu 5001 portundan kendi adresini bildirir; böylece telefon ve bilgisayar
-     * aynı ağdaysa LAN IP adresini elle yazmak gerekmez.
-     */
     private fun discoverViaUdp(): String? {
         return try {
             DatagramSocket().use { socket ->
@@ -90,7 +82,6 @@ object ApiClient {
                     try {
                         socket.send(DatagramPacket(message, message.size, target, DISCOVERY_PORT))
                     } catch (_: Exception) {
-                        // Bazı arayüzlerde broadcast kapalı olabilir; diğerlerini dene.
                     }
                 }
 
@@ -121,7 +112,6 @@ object ApiClient {
         }
     }
 
-    /** Kayıtlı adres, UDP keşfi ve bilinen adresleri dener; çalışan ilk adresi döndürür. */
     fun discoverBaseUrl(savedUrl: String = ""): String? {
         val candidates = LinkedHashSet<String>()
         val normalizedSaved = savedUrl.trim().trimEnd('/')
@@ -217,7 +207,6 @@ object ApiClient {
         return postJson("$baseUrl/logs", payload)
     }
 
-    /** Sunucudaki tüm kullanım kayıtlarını getirir. Hata olursa null döner. */
     fun fetchLogs(baseUrl: String): List<UsageLog>? {
         return try {
             val conn = (URL("${baseUrl.trimEnd('/')}/logs").openConnection() as HttpURLConnection).apply {

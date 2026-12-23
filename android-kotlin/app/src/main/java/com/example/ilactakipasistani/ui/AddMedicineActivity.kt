@@ -235,7 +235,6 @@ class AddMedicineActivity : AppCompatActivity() {
             var baseUrl = savedUrl
             var result = ApiClient.analyzeBox(baseUrl, file)
             if (!result.success) {
-                // Sunucu adresi değişmiş olabilir; bilinen adresleri otomatik dene.
                 val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
                 if (workingUrl != null) {
                     MedicineStorage.setServerUrl(this, workingUrl)

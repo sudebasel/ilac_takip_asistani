@@ -14,21 +14,17 @@ class AlarmReceiver : BroadcastReceiver() {
         val time = intent.getStringExtra(AlarmHelper.EXTRA_TIME)
             ?: AlarmHelper.nextTime(med.scheduleTimes)
 
-        // Günlük hatırlatma devam etsin: aynı doz saati için yarının alarmını şimdiden kur.
         AlarmHelper.scheduleDailyAlarm(context, med.id, time)
 
         try {
-            // Bildirim + kullanıcı butona basana kadar döngüde alarm sesi
             AlarmSoundService.start(context, med.id, time)
         } catch (_: Exception) {
-            // Ön plan servisi başlatılamazsa en azından normal bildirimi göster.
             try {
                 NotificationManagerCompat.from(context).notify(
                     AlarmHelper.notificationId(med.id, time),
                     AlarmSoundService.buildNotification(context, med, time)
                 )
             } catch (_: SecurityException) {
-                // Bildirim izni yoksa yapılacak bir şey yok.
             }
         }
     }

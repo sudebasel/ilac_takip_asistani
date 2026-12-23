@@ -21,10 +21,6 @@ import com.example.ilactakipasistani.data.MedicineStorage
 import com.example.ilactakipasistani.model.MedicineItem
 import com.example.ilactakipasistani.ui.GrandmaAlertActivity
 
-/**
- * İlaç vakti geldiğinde bildirimi gösterir ve kullanıcı "İçtim / İçilmedi / Ertele"
- * butonlarından birine basana kadar alarm sesini döngüde çalar.
- */
 class AlarmSoundService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
@@ -82,7 +78,6 @@ class AlarmSoundService : Service() {
                 start()
             }
         } catch (_: Exception) {
-            // Ses dosyası çalınamazsa bildirim yine de gösterilmiş olur.
         }
     }
 
@@ -92,7 +87,6 @@ class AlarmSoundService : Service() {
                 if (player.isPlaying) player.stop()
                 player.release()
             } catch (_: Exception) {
-                // yoksay
             }
         }
         mediaPlayer = null
@@ -107,7 +101,7 @@ class AlarmSoundService : Service() {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "İlaç saati geldiğinde kutu fotoğrafı ile bildirim gösterir ve sesli uyarı verir."
-                setSound(null, null) // Sesi MediaPlayer döngüde çalar
+                setSound(null, null)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)

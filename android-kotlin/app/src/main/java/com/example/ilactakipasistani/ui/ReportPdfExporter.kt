@@ -35,13 +35,11 @@ data class ReportPdfInput(
     val calendarMonth: YearMonth? = null
 )
 
-/** Seçili haftalık/aylık raporu Android'in yerleşik PdfDocument altyapısıyla paylaşılabilir PDF'e dönüştürür. */
 object ReportPdfExporter {
 
     fun export(context: Context, input: ReportPdfInput): File? {
         return try {
             val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-            // Önceki geçici raporları temizle; yalnızca en güncel PDF kalsın.
             dir.listFiles()?.forEach { it.delete() }
 
             val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
@@ -149,9 +147,6 @@ private class PdfReportBuilder(private val input: ReportPdfInput) {
         doc.close()
     }
 
-    // ---------------------------------------------------------------------
-    // Sayfa yönetimi
-    // ---------------------------------------------------------------------
 
     private fun startPage(continuation: Boolean) {
         pageNumber += 1
@@ -161,7 +156,6 @@ private class PdfReportBuilder(private val input: ReportPdfInput) {
         canvas.drawColor(bg)
 
         if (!continuation) {
-            // Başlık bandı
             canvas.drawRect(0f, 0f, PAGE_WIDTH_F, 122f, fillPaint(navy))
             drawTextTop(input.title, MARGIN, 30f, textPaint(21f, Color.WHITE, serifBold))
             drawTextTop(
@@ -200,9 +194,6 @@ private class PdfReportBuilder(private val input: ReportPdfInput) {
         doc.finishPage(page)
     }
 
-    // ---------------------------------------------------------------------
-    // Bölümler
-    // ---------------------------------------------------------------------
 
     private fun drawSummaryCard(planned: Int, taken: Int, missed: Int, postponed: Int) {
         val rate = if (planned == 0) 0 else (taken * 100.0 / planned).roundToInt()
@@ -336,7 +327,6 @@ private class PdfReportBuilder(private val input: ReportPdfInput) {
         drawTextRight("%$rate", PAGE_WIDTH_F - MARGIN - 12f, top + 10f, ratePaint)
         drawTextTop(summary.name, MARGIN + 12f, top + 10f, textPaint(11.5f, ink, sansBold))
 
-        // İnce ilerleme çubuğu
         val barLeft = MARGIN + 12f
         val barRight = PAGE_WIDTH_F - MARGIN - 12f
         val barTop = top + 30f
@@ -387,9 +377,6 @@ private class PdfReportBuilder(private val input: ReportPdfInput) {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Çizim yardımcıları
-    // ---------------------------------------------------------------------
 
     private fun drawWrapped(
         text: String,

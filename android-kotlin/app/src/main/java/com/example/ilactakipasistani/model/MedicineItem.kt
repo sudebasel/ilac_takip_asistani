@@ -13,7 +13,6 @@ data class MedicineItem(
     val lastStatus: String = "Bekliyor",
     val times: List<String> = emptyList()
 ) {
-    /** Gün içindeki tüm hatırlatma saatleri; eski kayıtlarda yalnızca [time] bulunur. */
     val scheduleTimes: List<String>
         get() = times
             .map { it.trim() }

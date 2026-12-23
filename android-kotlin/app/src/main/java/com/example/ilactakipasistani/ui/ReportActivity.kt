@@ -126,7 +126,6 @@ class ReportActivity : AppCompatActivity() {
             skipNextResumeReload = false
             return
         }
-        // Ekrana geri dönüldüğünde (ör. yeni doz işaretlendikten sonra) raporu tazele.
         loadLogs()
     }
 
@@ -143,7 +142,6 @@ class ReportActivity : AppCompatActivity() {
         isLoading = true
         loadFailed = false
 
-        // Cihazdaki kayıtlar anında gösterilir; sunucu erişilebilirse birleştirilir.
         val localLogs = LocalLogStore.toUsageLogs(this)
         val shownBefore = if (localLogs.isNotEmpty()) localLogs else null
         allLogs = shownBefore
@@ -159,8 +157,6 @@ class ReportActivity : AppCompatActivity() {
                 serverLogs = ApiClient.fetchLogs(workingUrl)
             }
 
-            // Sunucu kayıtları önce, cihaz kayıtları sonra: aynı doz için cihazdaki
-            // en güncel işaret (ör. ertelendi → içildi) geçerli olur.
             val merged = mutableListOf<UsageLog>()
             serverLogs?.let { merged.addAll(it) }
             merged.addAll(LocalLogStore.toUsageLogs(this))
@@ -229,7 +225,6 @@ class ReportActivity : AppCompatActivity() {
         isRendering = true
         llReportContent.removeAllViews()
 
-        // Yeni dönem çizimi başlamadan önce paylaşım ve takvim referanslarını sıfırla.
         sharePayload = null
         calendarContainer = null
         dayDetailContainer = null
@@ -329,11 +324,6 @@ class ReportActivity : AppCompatActivity() {
         llReportContent.addView(card)
     }
 
-    /**
-     * Sunucudaki kayıtları doz bazında birleştirir.
-     * Aynı ilaç + gün + planlanan saat için birden fazla kayıt varsa (ör. ertelendi → içildi)
-     * en son kayıt geçerli kabul edilir; böylece bir doz iki kez sayılmaz.
-     */
     private fun parseLogs(logs: List<UsageLog>): List<ParsedLog> {
         val byDose = LinkedHashMap<String, ParsedLog>()
         for (log in logs) {
@@ -467,7 +457,6 @@ class ReportActivity : AppCompatActivity() {
 
         addSummaryCard("Aylık doz uyumu", periodLogs.size, taken, missed, postponed)
 
-        // --- Takvimli aylık görünüm ---
         calendarMonthShown = ym
         calendarPeriodLogs = periodLogs
         if (selectedCalendarDate == null || YearMonth.from(selectedCalendarDate) != ym) {
@@ -496,7 +485,6 @@ class ReportActivity : AppCompatActivity() {
         llReportContent.addView(dayDetailContainer)
         renderCalendar()
 
-        // --- Haftalık raporlara geçiş ---
         addSectionTitle("Haftalık Raporlar")
         addHint("Bir haftaya dokunarak o haftanın ayrıntılı raporunu görüntüleyin.")
         val currentMonday = currentMonday()
@@ -537,9 +525,6 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Takvimli aylık rapor
-    // ---------------------------------------------------------------------
 
     private fun defaultCalendarDate(ym: YearMonth, logs: List<ParsedLog>): LocalDate {
         val today = LocalDate.now()
@@ -597,7 +582,6 @@ class ReportActivity : AppCompatActivity() {
 
         val dosesByDate = calendarPeriodLogs.groupBy { it.date }
 
-        // Hafta günleri başlığı (Pazartesi başlangıçlı)
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -815,9 +799,6 @@ class ReportActivity : AppCompatActivity() {
         return month.replaceFirstChar { it.titlecase(trLocale) }
     }
 
-    // ---------------------------------------------------------------------
-    // Ortak rapor bileşenleri
-    // ---------------------------------------------------------------------
 
     private fun addSummaryCard(
         label: String,

@@ -1,5 +1,3 @@
-"""1. Gün doğrulama betiği: OpenCV + RapidOCR ve Flask API uçtan uca testi."""
-
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 

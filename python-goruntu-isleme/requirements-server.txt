@@ -3,5 +3,4 @@ gunicorn>=21.2.0
 rapidocr-onnxruntime>=1.3.0
 numpy>=1.26.0
 pillow>=10.2.0
-# rapidocr opencv-python'u da çeker; Linux'ta libGL gerektirmeyen headless sürüm en son kurulur.
 opencv-python-headless>=4.9.0

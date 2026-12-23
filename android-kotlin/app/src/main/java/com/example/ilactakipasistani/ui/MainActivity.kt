@@ -100,7 +100,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rescheduleSavedMedicineAlarms() {
-        // Uygulama yeniden açıldığında / cihaz yeniden başladığında alarmlar kaybolmasın.
         MedicineStorage.getMedicines(this).forEach { med ->
             AlarmHelper.scheduleDailyAlarm(this, med)
         }
@@ -109,7 +108,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshList()
-        // Ekrana her dönüldüğünde bağlantıyı tazele; kopmuşsa otomatik yeniden dene.
         mainHandler.removeCallbacks(connectionRetryRunnable)
         mainHandler.post(connectionRetryRunnable)
     }
@@ -134,7 +132,6 @@ class MainActivity : AppCompatActivity() {
             val workingUrl = ApiClient.discoverBaseUrl(MedicineStorage.getServerUrl(this))
             if (workingUrl != null) {
                 MedicineStorage.setServerUrl(this, workingUrl)
-                // Çevrimdışıyken işaretlenen dozları sunucuya tamamla.
                 LocalLogStore.syncPendingLogs(applicationContext, workingUrl)
             }
             runOnUiThread {
@@ -171,7 +168,6 @@ class MainActivity : AppCompatActivity() {
                     )
                     startActivity(intent)
                 } catch (_: Exception) {
-                    // Ayar ekranı açılamazsa AlarmHelper'daki yaklaşık alarm yedeği kullanılır.
                 }
             }
         }

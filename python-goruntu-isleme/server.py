@@ -1,5 +1,3 @@
-"""Android Kotlin uygulaması ile Jupyter Notebook arasındaki Flask API sunucusu."""
-
 from __future__ import annotations
 
 import json
@@ -16,7 +14,6 @@ from flask import Flask, jsonify, request, send_from_directory
 from image_processor import analyze_image_file
 
 BASE_DIR = Path(__file__).resolve().parent
-# Azure App Service'te kalıcı disk /home'dir; yerelde proje içindeki data klasörü kullanılır.
 DATA_DIR = Path(os.environ.get("ILAC_DATA_DIR", str(BASE_DIR / "data"))).resolve()
 UPLOADS_DIR = DATA_DIR / "uploads"
 PREVIEWS_DIR = DATA_DIR / "previews"
@@ -70,7 +67,7 @@ def analyze_box() -> Any:
 
     try:
         result = analyze_image_file(saved_path, preview_output_path=preview_path)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return jsonify({"error": f"Görüntü işleme hatası: {exc}"}), 500
 
     result["dosya_adi"] = saved_filename
@@ -148,7 +145,6 @@ def serve_upload(filename: str) -> Any:
     return send_from_directory(UPLOADS_DIR, filename)
 
 
-# --- Otomatik sunucu keşfi (aynı Wi-Fi ağındaki telefon için UDP broadcast) ---
 DISCOVERY_PORT = 5001
 DISCOVERY_MESSAGE = b"ILAC_TAKIP_DISCOVER"
 DISCOVERY_REPLY = json.dumps(

@@ -1,11 +1,3 @@
-"""3. Gün: İlaç kullanım geçmişi analizi ve raporlama modülü.
-
-Bu modül:
-- Flask API'nin kaydettiği ilaç ve kullanım loglarını okur.
-- Gerçek kayıt yoksa sunum için son 7 günlük örnek (demo) veri üretir.
-- Günlük ve haftalık özet tabloları, Türkçe rapor cümleleri ve grafik verileri üretir.
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
@@ -65,7 +57,6 @@ DEMO_ILACLAR = [
 
 
 def gun_adi(tarih: date) -> str:
-    """Tarihin Türkçe gün adını döndürür."""
     return GUN_ADLARI[tarih.weekday()]
 
 
@@ -92,12 +83,6 @@ def generate_demo_data(
     reference_date: date | None = None,
     days: int = 7,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Son 7 gün için tutarlı örnek ilaç ve kullanım kayıtları üretir.
-
-    Kurallar:
-    - ALVERES her gün içilir, sadece Salı günü içilmez.
-    - CIPRALEX her gün içilir; Cumartesi içilmez, Çarşamba ertelenir.
-    """
     ref = reference_date or date.today()
     dates = [ref - timedelta(days=offset) for offset in range(days - 1, -1, -1)]
 
@@ -108,7 +93,6 @@ def generate_demo_data(
     for day in dates:
         weekday = day.weekday()
 
-        # ALVERES: Salı günleri kullanılmadı
         alveres_durum = "icilmedi" if weekday == 1 else "icildi"
         logs.append(
             {
@@ -122,7 +106,6 @@ def generate_demo_data(
         )
         counter += 1
 
-        # CIPRALEX: Cumartesi kullanılmadı, Çarşamba ertelendi
         if weekday == 5:
             cipralex_durum = "icilmedi"
         elif weekday == 2:
@@ -148,13 +131,6 @@ def generate_demo_data(
 def load_analysis_data(
     reference_date: date | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, str]:
-    """Analiz için ilaç ve log verisini yükler.
-
-    Gerçek log varsa onu kullanır; yoksa demo veri üretip data/demo_*.json
-    dosyalarına kaydeder.
-
-    Dönüş: (medicines_df, logs_df, kaynak) ; kaynak: "gercek" veya "demo"
-    """
     real_medicines = _read_json(MEDICINES_FILE)
     real_logs = _read_json(LOGS_FILE)
 
@@ -174,7 +150,6 @@ def load_analysis_data(
 
 
 def prepare_logs_dataframe(logs: list[dict[str, Any]]) -> pd.DataFrame:
-    """Ham log listesini analize uygun DataFrame'e dönüştürür."""
     if not logs:
         return pd.DataFrame(
             columns=["tarih", "gun", "ilac_adi", "planlanan_saat", "durum", "durum_etiketi"]
@@ -195,7 +170,6 @@ def prepare_logs_dataframe(logs: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def haftalik_ozet(logs_df: pd.DataFrame) -> pd.DataFrame:
-    """İlaç bazında haftalık kullanım özeti üretir."""
     if logs_df.empty:
         return pd.DataFrame(
             columns=["ilac_adi", "planlanan", "icildi", "icilmedi", "ertelendi", "kullanim_orani"]
@@ -217,7 +191,6 @@ def haftalik_ozet(logs_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def gunluk_ozet(logs_df: pd.DataFrame) -> pd.DataFrame:
-    """Gün bazında kullanım özeti üretir."""
     if logs_df.empty:
         return pd.DataFrame(
             columns=["tarih", "gun", "planlanan", "icildi", "icilmedi", "ertelendi"]
@@ -236,7 +209,6 @@ def gunluk_ozet(logs_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def rapor_cumleleri(logs_df: pd.DataFrame) -> list[str]:
-    """Kullanılmayan ve ertelenen ilaçlar için anlaşılır Türkçe cümleler üretir."""
     if logs_df.empty:
         return []
 
@@ -256,7 +228,6 @@ def rapor_cumleleri(logs_df: pd.DataFrame) -> list[str]:
 
 
 def ilac_ozet_cumleleri(haftalik_df: pd.DataFrame) -> list[str]:
-    """Her ilaç için haftalık durum cümlesi üretir."""
     sentences: list[str] = []
     for _, row in haftalik_df.iterrows():
         cumle = (
@@ -272,7 +243,6 @@ def ilac_ozet_cumleleri(haftalik_df: pd.DataFrame) -> list[str]:
 
 
 def ilaca_gore_filtrele(logs_df: pd.DataFrame, ilac_adi: str) -> pd.DataFrame:
-    """Fotoğraftan okunan ilaç adına göre logları filtreler."""
     hedef = ilac_adi.strip().upper()
     if logs_df.empty:
         return logs_df
@@ -280,7 +250,6 @@ def ilaca_gore_filtrele(logs_df: pd.DataFrame, ilac_adi: str) -> pd.DataFrame:
 
 
 def plot_kullanim_orani(haftalik_df: pd.DataFrame, ax: plt.Axes | None = None) -> plt.Axes:
-    """İlaç bazında kullanım oranını yatay çubuk grafik olarak çizer."""
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 4))
 
@@ -308,7 +277,6 @@ def plot_kullanim_orani(haftalik_df: pd.DataFrame, ax: plt.Axes | None = None) -
 
 
 def plot_durum_dagilimi(haftalik_df: pd.DataFrame, ax: plt.Axes | None = None) -> plt.Axes:
-    """İlaç bazında içildi/içilmedi/ertelendi sayılarını yığılmış çubukla çizer."""
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 4))
 
@@ -346,7 +314,6 @@ def plot_durum_dagilimi(haftalik_df: pd.DataFrame, ax: plt.Axes | None = None) -
 
 
 def plot_haftalik_matris(logs_df: pd.DataFrame, ax: plt.Axes | None = None) -> plt.Axes:
-    """Haftalık gün x ilaç durum matrisini renkli tablo olarak çizer."""
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 3.5))
 
@@ -371,7 +338,6 @@ def plot_haftalik_matris(logs_df: pd.DataFrame, ax: plt.Axes | None = None) -> p
         j = tarihler.index(row["tarih"])
         matris[i][j] = kod_haritasi.get(row["durum"], -1)
 
-    # -1 (veri yok) için gri, 0 kırmızı, 1 turuncu, 2 yeşil
     cmap = ListedColormap(["#C62828", "#EF6C00", "#2E7D32"])
     import numpy as np
 

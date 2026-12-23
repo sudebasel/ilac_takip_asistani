@@ -109,7 +109,6 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         statusUi: String
     ) {
         MedicineStorage.updateStatus(this, med.id, statusUi)
-        // Kayıt önce cihaza yazılır; böylece sunucuya ulaşılamasa bile raporda görünür.
         val entry = LocalLogStore.addLog(this, med.name, doseTime, statusApi)
         val savedUrl = MedicineStorage.getServerUrl(this)
         ioExecutor.execute {

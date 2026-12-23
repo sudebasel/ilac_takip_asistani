@@ -1,5 +1,3 @@
-"""OpenCV ve RapidOCR kullanarak ilaç kutusu görüntüsünü işleyen modül."""
-
 from __future__ import annotations
 
 import re
@@ -49,7 +47,6 @@ _IGNORED_KEYWORDS = {
 
 
 def get_ocr_engine() -> RapidOCR:
-    """RapidOCR motorunu tek seferlik başlatıp döndürür."""
     global _OCR_ENGINE
     if _OCR_ENGINE is None:
         _OCR_ENGINE = RapidOCR()
@@ -57,7 +54,6 @@ def get_ocr_engine() -> RapidOCR:
 
 
 def resize_max(image: np.ndarray, max_dim: int = 1000) -> np.ndarray:
-    """Görüntüyü en-boy oranını koruyarak en fazla max_dim piksele ölçekler."""
     height, width = image.shape[:2]
     largest = max(height, width)
     if largest <= max_dim:
@@ -68,14 +64,12 @@ def resize_max(image: np.ndarray, max_dim: int = 1000) -> np.ndarray:
 
 
 def extract_dominant_color(bgr_image: np.ndarray) -> dict[str, str]:
-    """Kutunun merkez bölgesindeki baskın rengi HSV uzayında sınıflandırır."""
     h, w = bgr_image.shape[:2]
     crop = bgr_image[int(h * 0.15) : int(h * 0.85), int(w * 0.15) : int(w * 0.85)]
     if crop.size == 0:
         crop = bgr_image
 
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-    # Çok koyu ve beyaz/nötr arka plan dışındaki renkli piksellere öncelik ver
     colorful_mask = (hsv[:, :, 1] > 45) & (hsv[:, :, 2] > 45)
     if np.count_nonzero(colorful_mask) > crop.shape[0] * crop.shape[1] * 0.08:
         pixels_hsv = hsv[colorful_mask]
@@ -114,18 +108,14 @@ def extract_dominant_color(bgr_image: np.ndarray) -> dict[str, str]:
 
 
 def preprocess_steps(bgr_image: np.ndarray) -> dict[str, np.ndarray]:
-    """OpenCV görüntü işleme adımlarını üretir."""
     resized = resize_max(bgr_image, max_dim=1000)
     gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
 
-    # Kontrast artırma (CLAHE) ve gürültü azaltma
     clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8)).apply(gray)
     blurred = cv2.GaussianBlur(clahe, (3, 3), 0)
 
-    # Canny kenar tespiti
     edges = cv2.Canny(blurred, 60, 180)
 
-    # OCR için keskinleştirilmiş renkli görüntü (Unsharp Mask)
     gaussian = cv2.GaussianBlur(resized, (0, 0), 2.0)
     sharpened = cv2.addWeighted(resized, 1.45, gaussian, -0.45, 0)
 
@@ -147,21 +137,18 @@ def _is_valid_name_candidate(text: str) -> bool:
     cleaned = text.strip()
     if len(cleaned) < 3:
         return False
-    # Sadece rakam/sembol veya barkod benzeri ifadeleri ele
     letters = re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü]", cleaned)
     if len(letters) < 3:
         return False
     tokens = {t.lower() for t in re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü]+", cleaned)}
     if tokens and tokens.issubset(_IGNORED_KEYWORDS):
         return False
-    # "30 mg", "28 tablet" gibi ifadeleri ele
     if re.match(r"^\d+\s*(mg|ml|mcg|gr|g|adet|tb|tablet|kapsül|kapsul)\b", cleaned, re.I):
         return False
     return True
 
 
 def _clean_medicine_title(text: str) -> str:
-    # Yanındaki "10 mg", "30 kapsül" gibi ekleri temizleyip marka adını bırak
     cleaned = re.sub(
         r"\b\d+\s*(mg|ml|mcg|gr|g|adet|tb|tablet|kapsül|kapsul)\b",
         "",
@@ -174,7 +161,6 @@ def _clean_medicine_title(text: str) -> str:
 
 
 def select_medicine_name(ocr_items: list[Any]) -> tuple[str, float, list[dict[str, Any]]]:
-    """OCR çıktılarından en büyük fontlu ilaç adını seçer."""
     parsed: list[dict[str, Any]] = []
     best_name = "Bilinmeyen İlaç"
     best_score = -1.0
@@ -189,7 +175,6 @@ def select_medicine_name(ocr_items: list[Any]) -> tuple[str, float, list[dict[st
             cleaned = _clean_medicine_title(text)
             if len(cleaned) < 3:
                 continue
-            # Büyük punto + yüksek güven skoruna öncelik ver
             score = height * (0.5 + conf)
             if score > best_score:
                 best_score = score
@@ -197,7 +182,6 @@ def select_medicine_name(ocr_items: list[Any]) -> tuple[str, float, list[dict[st
                 best_conf = conf
 
     if best_score < 0 and parsed:
-        # Hiçbiri filtreyi geçemezse en yüksek güvenli ilk uzun metni al
         fallback = max(parsed, key=lambda x: x["yukseklik"] * x["guven"])
         best_name = _clean_medicine_title(fallback["metin"])
         best_conf = fallback["guven"]
@@ -210,7 +194,6 @@ def draw_annotated_result(
     ocr_items: list[Any],
     medicine_name: str,
 ) -> np.ndarray:
-    """Tespit edilen metin kutularını ve ilaç adını görselin üzerine çizer."""
     annotated = bgr_image.copy()
     for item in ocr_items or []:
         box = np.array(item[0], dtype=np.int32)
@@ -231,7 +214,6 @@ def draw_annotated_result(
 
 
 def build_pipeline_grid(steps: dict[str, np.ndarray], annotated: np.ndarray) -> np.ndarray:
-    """Orijinal, CLAHE, Canny Kenarlar ve OCR sonucunu 2x2 görsel panelde birleştirir."""
     target_w, target_h = 480, 320
 
     def _fit(img: np.ndarray, title: str) -> np.ndarray:
@@ -251,7 +233,6 @@ def analyze_image_file(
     image_path: str | Path,
     preview_output_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Dosya yolundan ilaç kutusunu analiz eder."""
     raw_bytes = Path(image_path).read_bytes()
     np_buf = np.frombuffer(raw_bytes, dtype=np.uint8)
     bgr = cv2.imdecode(np_buf, cv2.IMREAD_COLOR)
@@ -264,7 +245,6 @@ def analyze_image_file(
     ocr = get_ocr_engine()
     ocr_items, _ = ocr(steps["sharpened"])
 
-    # Eğer keskinleştirilmiş renkli görüntüde sonuç zayıfsa CLAHE üzerinden tekrar dene
     if not ocr_items:
         clahe_bgr = cv2.cvtColor(steps["clahe"], cv2.COLOR_GRAY2BGR)
         ocr_items, _ = ocr(clahe_bgr)

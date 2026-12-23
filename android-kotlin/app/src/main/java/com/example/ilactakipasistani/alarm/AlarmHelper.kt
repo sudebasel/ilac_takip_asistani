@@ -12,7 +12,6 @@ object AlarmHelper {
     const val EXTRA_MEDICINE_ID = "extra_medicine_id"
     const val EXTRA_TIME = "extra_time"
 
-    /** İlacın tüm günlük saatleri için ayrı alarm kurar. */
     fun scheduleDailyAlarm(context: Context, item: MedicineItem) {
         cancelLegacyAlarm(context, item.id)
         item.scheduleTimes.forEach { time ->
@@ -20,7 +19,6 @@ object AlarmHelper {
         }
     }
 
-    /** Belirtilen tek bir doz saati için sonraki alarmı kurar. */
     fun scheduleDailyAlarm(context: Context, medicineId: String, time: String) {
         scheduleAt(context, medicineId, time, nextTriggerMillis(time))
     }
@@ -123,7 +121,6 @@ object AlarmHelper {
         }
     }
 
-    /** Eski sürümde saat ayrımı olmadan kurulan alarmı temizler. */
     private fun cancelLegacyAlarm(context: Context, medicineId: String) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pendingIntent = PendingIntent.getBroadcast(
