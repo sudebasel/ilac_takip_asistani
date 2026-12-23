@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.example.ilactakipasistani.R
 import com.example.ilactakipasistani.alarm.AlarmHelper
 import com.example.ilactakipasistani.alarm.AlarmSoundService
+import com.example.ilactakipasistani.data.LocalLogStore
 import com.example.ilactakipasistani.data.MedicineStorage
 import com.example.ilactakipasistani.model.MedicineItem
 import com.example.ilactakipasistani.network.ApiClient
@@ -36,6 +37,9 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             finish()
             return
         }
+        val doseTime = intent.getStringExtra(AlarmHelper.EXTRA_TIME)
+            ?.takeIf { it.isNotBlank() }
+            ?: AlarmHelper.nextTime(med.scheduleTimes)
 
         val tvName: TextView = findViewById(R.id.tvGrandmaMedicineName)
         val tvInfo: TextView = findViewById(R.id.tvGrandmaInfo)
@@ -47,7 +51,7 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tvName.text = med.name
         val noteSuffix = if (med.note.isNotBlank()) " • ${med.note}" else ""
-        tvInfo.text = "Saat ${med.time} • ${med.dose}$noteSuffix"
+        tvInfo.text = "Saat $doseTime • ${med.dose}$noteSuffix"
 
         val bmp = MedicineStorage.decodeScaledBitmap(med.photoPath, maxSize = 1000)
         if (bmp != null) {
@@ -62,30 +66,30 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         btnTaken.setOnClickListener {
             AlarmSoundService.stop(this)
-            recordStatus(med, statusApi = "icildi", statusUi = "İçildi")
-            Toast.makeText(this, "Harika! ${med.name} içildi olarak kaydedildi.", Toast.LENGTH_LONG).show()
+            recordStatus(med, doseTime, statusApi = "icildi", statusUi = "İçildi")
+            Toast.makeText(this, "Harika! ${med.name} ($doseTime) içildi olarak kaydedildi.", Toast.LENGTH_LONG).show()
             finish()
         }
 
         btnSnooze.setOnClickListener {
             AlarmSoundService.stop(this)
-            recordStatus(med, statusApi = "ertelendi", statusUi = "15 Dk Ertelendi")
-            AlarmHelper.scheduleTestInSeconds(this, med, seconds = 15 * 60)
+            recordStatus(med, doseTime, statusApi = "ertelendi", statusUi = "15 Dk Ertelendi")
+            AlarmHelper.scheduleTestInSeconds(this, med, doseTime, seconds = 15 * 60)
             Toast.makeText(this, "15 dakika sonra tekrar hatırlatılacak.", Toast.LENGTH_LONG).show()
             finish()
         }
 
         btnMissed.setOnClickListener {
             AlarmSoundService.stop(this)
-            recordStatus(med, statusApi = "icilmedi", statusUi = "İçilmedi")
-            Toast.makeText(this, "${med.name} içilmedi olarak raporlandı.", Toast.LENGTH_LONG).show()
+            recordStatus(med, doseTime, statusApi = "icilmedi", statusUi = "İçilmedi")
+            Toast.makeText(this, "${med.name} ($doseTime) içilmedi olarak raporlandı.", Toast.LENGTH_LONG).show()
             finish()
         }
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val langResult = tts?.setLanguage(Locale("tr", "TR"))
+            val langResult = tts?.setLanguage(Locale.forLanguageTag("tr-TR"))
             ttsReady = langResult != TextToSpeech.LANG_MISSING_DATA &&
                 langResult != TextToSpeech.LANG_NOT_SUPPORTED
             medicine?.let { speakReminder(it) }
@@ -98,15 +102,31 @@ class GrandmaAlertActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "ilac_uyari")
     }
 
-    private fun recordStatus(med: MedicineItem, statusApi: String, statusUi: String) {
+    private fun recordStatus(
+        med: MedicineItem,
+        doseTime: String,
+        statusApi: String,
+        statusUi: String
+    ) {
         MedicineStorage.updateStatus(this, med.id, statusUi)
+        // Kayıt önce cihaza yazılır; böylece sunucuya ulaşılamasa bile raporda görünür.
+        val entry = LocalLogStore.addLog(this, med.name, doseTime, statusApi)
         val savedUrl = MedicineStorage.getServerUrl(this)
         ioExecutor.execute {
-            if (!ApiClient.sendLog(savedUrl, med.name, med.time, statusApi)) {
+            val sent = ApiClient.sendLog(
+                savedUrl,
+                entry.medicineName,
+                entry.plannedTime,
+                entry.status,
+                entry.date
+            )
+            if (sent) {
+                LocalLogStore.markUploaded(this, listOf(entry))
+            } else {
                 val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
                 if (workingUrl != null) {
                     MedicineStorage.setServerUrl(this, workingUrl)
-                    ApiClient.sendLog(workingUrl, med.name, med.time, statusApi)
+                    LocalLogStore.syncPendingLogs(this, workingUrl)
                 }
             }
         }

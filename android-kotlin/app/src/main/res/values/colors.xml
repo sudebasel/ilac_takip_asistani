@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary_teal">#1565C0</color>
-    <color name="primary_dark">#0D47A1</color>
-    <color name="accent_green">#2E7D32</color>
-    <color name="accent_orange">#EF6C00</color>
-    <color name="accent_red">#C62828</color>
-    <color name="surface_bg">#F4F7FB</color>
+    <color name="primary_navy">#1B2F55</color>
+    <color name="primary_dark">#11203D</color>
+    <color name="primary_light">#2A467A</color>
+    <color name="primary_soft">#E3E9F4</color>
+    <color name="accent_blue">#2F5D9C</color>
+    <color name="accent_orange">#D9822B</color>
+    <color name="accent_red">#B8453C</color>
+    <color name="surface_bg">#F7F4EE</color>
+    <color name="surface_soft">#EFEAE1</color>
+    <color name="input_bg">#FBF9F5</color>
+    <color name="border_light">#E3DBCE</color>
+    <color name="success_bg">#E6EDF8</color>
+    <color name="warning_bg">#FBEFE3</color>
+    <color name="danger_bg">#F8E7E5</color>
     <color name="card_white">#FFFFFF</color>
-    <color name="text_dark">#1A2332</color>
-    <color name="text_muted">#5E6C84</color>
+    <color name="text_dark">#1C2534</color>
+    <color name="text_muted">#68717E</color>
+    <color name="header_text_soft">#D5DEED</color>
+    <color name="hint_text">#A6A093</color>
 </resources>

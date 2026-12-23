@@ -2,4 +2,5 @@
 <paths>
     <files-path name="medicine_photos" path="photos/" />
     <cache-path name="camera_cache" path="camera/" />
+    <cache-path name="shared_reports" path="reports/" />
 </paths>

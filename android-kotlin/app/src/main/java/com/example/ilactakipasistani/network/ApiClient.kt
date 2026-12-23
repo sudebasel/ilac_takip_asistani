@@ -29,7 +29,9 @@ data class AnalyzeResult(
 data class UsageLog(
     val medicineName: String,
     val date: String,
-    val status: String
+    val status: String,
+    val plannedTime: String = "",
+    val recordedAt: String = ""
 )
 
 object ApiClient {
@@ -128,7 +130,7 @@ object ApiClient {
         candidates.addAll(CANDIDATE_URLS)
         if (CLOUD_BASE_URL.isNotBlank()) candidates.add(CLOUD_BASE_URL)
         for (url in candidates) {
-            val timeout = if (url.startsWith("https://")) 6000 else 1500
+            val timeout = if (url.startsWith("https://")) 15000 else 1500
             if (checkHealth(url, timeoutMs = timeout)) {
                 return url
             }
@@ -187,7 +189,7 @@ object ApiClient {
     fun registerMedicine(baseUrl: String, item: MedicineItem): Boolean {
         val payload = JSONObject().apply {
             put("ilac_adi", item.name)
-            put("saatler", JSONArray().apply { put(item.time) })
+            put("saatler", JSONArray().apply { item.scheduleTimes.forEach { put(it) } })
             put("doz", item.dose)
             put("not", item.note)
             put("dosya_adi", item.serverFileName)
@@ -199,11 +201,18 @@ object ApiClient {
         return postJson("$baseUrl/medicines", payload)
     }
 
-    fun sendLog(baseUrl: String, medicineName: String, plannedTime: String, status: String): Boolean {
+    fun sendLog(
+        baseUrl: String,
+        medicineName: String,
+        plannedTime: String,
+        status: String,
+        date: String = ""
+    ): Boolean {
         val payload = JSONObject().apply {
             put("ilac_adi", medicineName)
             put("planlanan_saat", plannedTime)
             put("durum", status)
+            if (date.isNotBlank()) put("tarih", date)
         }
         return postJson("$baseUrl/logs", payload)
     }
@@ -230,8 +239,10 @@ object ApiClient {
                 logs.add(
                     UsageLog(
                         medicineName = obj.optString("ilac_adi", "").trim().uppercase(),
-                        date = obj.optString("tarih", ""),
-                        status = obj.optString("durum", "").trim().lowercase()
+                        date = obj.optString("tarih", "").trim(),
+                        status = obj.optString("durum", "").trim().lowercase(),
+                        plannedTime = obj.optString("planlanan_saat", "").trim(),
+                        recordedAt = obj.optString("kayit_zamani", "").trim()
                     )
                 )
             }

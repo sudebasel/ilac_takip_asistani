@@ -38,17 +38,20 @@ class AlarmSoundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val time = intent?.getStringExtra(AlarmHelper.EXTRA_TIME)
+            ?: AlarmHelper.nextTime(med.scheduleTimes)
+        val notificationId = AlarmHelper.notificationId(med.id, time)
 
         ensureChannel()
-        val notification = buildNotification(this, med)
+        val notification = buildNotification(this, med, time)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
-                med.id.hashCode(),
+                notificationId,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             )
         } else {
-            startForeground(med.id.hashCode(), notification)
+            startForeground(notificationId, notification)
         }
 
         startLoopingSound()
@@ -114,9 +117,10 @@ class AlarmSoundService : Service() {
     companion object {
         const val CHANNEL_ID = "ilac_alarm_channel_v2"
 
-        fun start(context: Context, medicineId: String) {
+        fun start(context: Context, medicineId: String, time: String) {
             val intent = Intent(context, AlarmSoundService::class.java).apply {
                 putExtra(AlarmHelper.EXTRA_MEDICINE_ID, medicineId)
+                putExtra(AlarmHelper.EXTRA_TIME, time)
             }
             ContextCompat.startForegroundService(context, intent)
         }
@@ -125,27 +129,30 @@ class AlarmSoundService : Service() {
             context.stopService(Intent(context, AlarmSoundService::class.java))
         }
 
-        fun buildNotification(context: Context, med: MedicineItem): Notification {
+        fun buildNotification(context: Context, med: MedicineItem, time: String): Notification {
             val openIntent = Intent(context, GrandmaAlertActivity::class.java).apply {
                 putExtra(AlarmHelper.EXTRA_MEDICINE_ID, med.id)
+                putExtra(AlarmHelper.EXTRA_TIME, time)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val contentPending = PendingIntent.getActivity(
                 context,
-                med.id.hashCode(),
+                AlarmHelper.notificationId(med.id, time),
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val noteSuffix = if (med.note.isNotBlank()) " • ${med.note}" else ""
 
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_pill)
                 .setContentTitle("İlaç Vakti: ${med.name}")
-                .setContentText("${med.dose} • ${med.note.ifBlank { "Saat ${med.time}" }}")
+                .setContentText("Saat $time • ${med.dose}$noteSuffix")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setContentIntent(contentPending)
+                .setFullScreenIntent(contentPending, true)
 
             val photoBitmap = MedicineStorage.decodeScaledBitmap(med.photoPath, maxSize = 800)
             if (photoBitmap != null) {
@@ -153,7 +160,7 @@ class AlarmSoundService : Service() {
                 builder.setStyle(
                     NotificationCompat.BigPictureStyle()
                         .bigPicture(photoBitmap)
-                        .setSummaryText("${med.name} (${med.colorName} Kutu) - ${med.dose}")
+                        .setSummaryText("${med.name} • Saat $time • ${med.dose}")
                 )
             }
             return builder.build()

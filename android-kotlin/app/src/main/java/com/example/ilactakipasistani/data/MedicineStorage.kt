@@ -36,18 +36,28 @@ object MedicineStorage {
         val result = mutableListOf<MedicineItem>()
         for (i in 0 until arr.length()) {
             val obj = arr.getJSONObject(i)
+            val legacyTime = obj.optString("time", "08:00")
+            val parsedTimes = mutableListOf<String>()
+            obj.optJSONArray("times")?.let { timesArr ->
+                for (j in 0 until timesArr.length()) {
+                    val value = timesArr.optString(j, "").trim()
+                    if (value.isNotEmpty()) parsedTimes.add(value)
+                }
+            }
+            val allTimes = if (parsedTimes.isEmpty()) listOf(legacyTime) else parsedTimes
             result.add(
                 MedicineItem(
                     id = obj.getString("id"),
                     name = obj.getString("name"),
-                    time = obj.getString("time"),
+                    time = legacyTime,
                     dose = obj.optString("dose", "1 Adet"),
                     note = obj.optString("note", ""),
                     photoPath = obj.optString("photoPath", ""),
                     colorName = obj.optString("colorName", "Bilinmiyor"),
                     colorHex = obj.optString("colorHex", "#CCCCCC"),
                     serverFileName = obj.optString("serverFileName", ""),
-                    lastStatus = obj.optString("lastStatus", "Bekliyor")
+                    lastStatus = obj.optString("lastStatus", "Bekliyor"),
+                    times = allTimes
                 )
             )
         }
@@ -59,9 +69,11 @@ object MedicineStorage {
         items.forEach { item ->
             arr.put(
                 JSONObject().apply {
+                    val allTimes = item.scheduleTimes
                     put("id", item.id)
                     put("name", item.name)
-                    put("time", item.time)
+                    put("time", allTimes.first())
+                    put("times", JSONArray().apply { allTimes.forEach { put(it) } })
                     put("dose", item.dose)
                     put("note", item.note)
                     put("photoPath", item.photoPath)

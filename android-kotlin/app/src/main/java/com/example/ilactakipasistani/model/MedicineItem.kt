@@ -10,5 +10,15 @@ data class MedicineItem(
     val colorName: String = "Bilinmiyor",
     val colorHex: String = "#CCCCCC",
     val serverFileName: String = "",
-    val lastStatus: String = "Bekliyor"
-)
+    val lastStatus: String = "Bekliyor",
+    val times: List<String> = emptyList()
+) {
+    /** Gün içindeki tüm hatırlatma saatleri; eski kayıtlarda yalnızca [time] bulunur. */
+    val scheduleTimes: List<String>
+        get() = times
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+            .ifEmpty { listOf(time.trim().ifEmpty { "08:00" }) }
+}

@@ -10,6 +10,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFamily="serif"
         android:gravity="center"
         android:text="İLAÇ VAKTİ!"
         android:textColor="@color/primary_dark"
@@ -43,7 +44,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="14dp"
         android:layout_weight="1"
-        android:background="#F0F4FA"
+        android:background="#F2EDE4"
         android:contentDescription="İlaç kutusu fotoğrafı"
         android:scaleType="fitCenter" />
 
@@ -52,7 +53,7 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="10dp"
-        android:backgroundTint="#546E7A"
+        android:backgroundTint="#6F6A60"
         android:text="Sesli Olarak Tekrar Dinle"
         android:textColor="#FFFFFF"
         android:textSize="16sp" />
@@ -62,7 +63,7 @@
         android:layout_width="match_parent"
         android:layout_height="68dp"
         android:layout_marginTop="12dp"
-        android:backgroundTint="@color/accent_green"
+        android:backgroundTint="@color/accent_blue"
         android:text="İÇTİM"
         android:textColor="#FFFFFF"
         android:textSize="24sp"

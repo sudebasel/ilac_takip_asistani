@@ -6,7 +6,7 @@ Yaşlı bireyler ve bakıcıları için geliştirilmiş, **Görüntü İşleme (
 
 1. **Kurulum (Torun / Bakıcı):** İlaç kutusunun fotoğrafını çeker. Python tarafında **OpenCV** görüntüyü iyileştirir (gri tonlama, CLAHE kontrast artırma, Canny kenar tespiti, keskinleştirme) ve **OCR** ile ilacın adını (`ALVERES`, `CIPRALEX` vb.) fotoğraftan otomatik okur.
 2. **Kullanım (Babaanne / Yaşlı Birey):** Saati geldiğinde telefonda **ilacın fotoğrafıyla birlikte bildirim** ve Türkçe **sesli uyarı** alır; tek tuşla *"İçtim"*, *"15 Dk Ertele"* veya *"İçilmedi"* seçeneğini işaretler.
-3. **Raporlama (Torun / Doktor):** Jupyter Notebook üzerinden ilaç kullanım geçmişi analiz edilir; günlük/haftalık özetler, *"Salı günü ALVERES ilacı kullanılmadı"* gibi anlaşılır Türkçe rapor cümleleri ve grafikler üretilir.
+3. **Raporlama (Torun / Doktor):** Uygulama içinde haftalık/aylık kullanım raporları, renkli aylık takvim ve güne dokununca doz detayı görüntülenir; rapor **PDF olarak paylaşılabilir**. Ayrıca Jupyter Notebook üzerinden ilaç kullanım geçmişi analiz edilir; günlük/haftalık özetler, *"Salı günü ALVERES ilacı kullanılmadı"* gibi anlaşılır Türkçe rapor cümleleri ve grafikler üretilir.
 
 ## Kullanılan Teknolojiler
 
@@ -16,7 +16,7 @@ Yaşlı bireyler ve bakıcıları için geliştirilmiş, **Görüntü İşleme (
 | OCR | RapidOCR (`rapidocr-onnxruntime`) |
 | API | Flask |
 | Analiz / Raporlama | Jupyter Notebook, pandas, matplotlib, Pillow |
-| Mobil | Kotlin, Android Studio, RecyclerView, AlarmManager, NotificationManager, TextToSpeech |
+| Mobil | Kotlin, Android Studio, RecyclerView, AlarmManager, NotificationManager, TextToSpeech, PdfDocument, FileProvider |
 | Ağ | Android `HttpURLConnection` ↔ Flask REST API (JSON / multipart) |
 
 ## Klasör Yapısı
@@ -45,13 +45,17 @@ ilac_takip_asistani/
         ├── java/com/example/ilactakipasistani/
         │   ├── model/MedicineItem.kt
         │   ├── data/MedicineStorage.kt
+        │   ├── data/LocalLogStore.kt
         │   ├── network/ApiClient.kt
         │   ├── alarm/AlarmHelper.kt
         │   ├── alarm/AlarmReceiver.kt
-        │   └── ui/MainActivity.kt
-        │   └── ui/AddMedicineActivity.kt
-        │   └── ui/GrandmaAlertActivity.kt
-        │   └── ui/MedicineAdapter.kt
+        │   ├── alarm/AlarmSoundService.kt
+        │   ├── ui/MainActivity.kt
+        │   ├── ui/AddMedicineActivity.kt
+        │   ├── ui/GrandmaAlertActivity.kt
+        │   ├── ui/MedicineAdapter.kt
+        │   ├── ui/ReportActivity.kt
+        │   └── ui/ReportPdfExporter.kt
         └── res/
             ├── layout/...
             ├── drawable/...
@@ -118,7 +122,7 @@ Flask API, `Dockerfile` ve `render.yaml` ile Render üzerinde yayınlanabilir:
 
 - Genel adres: `https://ilac-takip-api-sude.onrender.com`
 - Render ücretsiz planı 512 MB RAM ve düşük CPU verir; 15 dakika hareketsizlikten sonra servis uyur, ilk istek 30-60 saniye sürebilir.
-- Kalıcı veriler Render'da `/data` dizinindedir (`ILAC_DATA_DIR=/data`). Ücretsiz planda servis yeniden başlatılırsa bu dizin sıfırlanabilir; yerel `data/` klasöründeki demo verileri korunur.
+- Kalıcı veriler Render'da `/data` dizinindedir (`ILAC_DATA_DIR=/data`). Ücretsiz planda servis yeniden başlatılırsa bu dizin sıfırlanabilir; yerel `data/` klasöründeki demo verileri korunur. **Bu nedenle uygulama kullanım kayıtlarını önce telefonda saklar (`LocalLogStore`), raporlarda cihaz + sunucu kayıtlarını birleştirir ve bağlantı kurulunca yüklenmemiş kayıtları sunucuya otomatik gönderir.**
 - Android uygulaması önce kayıtlı adresi, aynı Wi-Fi'deki yerel sunucuyu, emülatör/USB adreslerini dener; hiçbiri yoksa Render adresine otomatik bağlanır.
 
 Render'da deploy etmek için GitHub deposundaki `render.yaml` Blueprint olarak kullanılır (Render Panel → **New + → Blueprint** → depoyu seç → **Apply**). Alternatif olarak depo kökündeki "Deploy to Render" bağlantısı kullanılabilir.
@@ -142,15 +146,17 @@ Ayrıca aynı Wi-Fi ağındaki Android uygulamasının sunucuyu otomatik bulabil
 
 ## 2. Gün: Android (Kotlin) Uygulaması
 
-- **`MainActivity`**: Açılışta Python API'yi otomatik bulur ve bağlanır (bulamazsa belirli aralıklarla tekrar dener), kayıtlı ilaç listesi, **Haftalık Rapor** ekranına geçiş, bildirim ve tam alarm izni.
-- **`AddMedicineActivity`**: Kamera veya galeriden fotoğraf seçimi, fotoğrafı `/analyze-box`'a gönderip OCR sonucunu ve kutu rengini alma, saat seçimi, ilacı hem `SharedPreferences`'a hem `/medicines`'a kaydetme, günlük alarm kurma.
-- **`AlarmReceiver`**: Saat gelince ilacın fotoğrafıyla yüksek öncelikli bildirim gösterir, ertesi günün alarmını otomatik kurar (günlük tekrar) ve `AlarmSoundService`'i başlatır.
-- **`AlarmSoundService`**: İlaç vakti geldiğinde ön plan servisi olarak çalışır; kullanıcı **İçtim / 15 Dk Ertele / İçmedim** butonlarından birine basana kadar alarm sesini döngüde çalar. Bildirim kalıcıdır (ongoing), yanlışlıkla kapatılamaz.
-- **`GrandmaAlertActivity`**: İlaç bilgisi + fotoğraf, Türkçe TextToSpeech ile sesli hatırlatma; **İçildi / 15 Dk Ertele / İçilmedi** butonları, alarm sesini durdurma ve bu durumların `/logs`'a gönderilmesi.
-- **`ReportActivity`**: Uygulama içi **Haftalık Kullanım Raporu** ekranı. `/logs` kayıtlarını çeker; son 7 gün için ilaç bazında kullanım oranı çubukları, içildi/içilmedi/ertelendi sayıları, Türkçe rapor cümleleri ve haftalık özet cümlelerini gösterir.
-- **`AlarmHelper`**: Günlük ve test alarmlarını kurar/iptal eder. Uygulama açılışta kayıtlı ilaçların alarmlarını yeniden kurar; Android 12+ için tam alarm izni istenir.
-- **`MedicineStorage`**: İlaç listesini ve sunucu adresini cihazda saklar.
-- **`ApiClient`**: `checkHealth`, `discoverBaseUrl`, `analyzeBox`, `registerMedicine`, `sendLog`, `fetchLogs` çağrıları.
+- **`MainActivity`**: Açılışta Python API'yi otomatik bulur ve bağlanır (bulamazsa belirli aralıklarla sessizce tekrar dener); krem–koyu lacivert sade arayüz, **Yeni İlaç Ekle** ve **Raporlar** kartları, ilaç sayacı ve kayıtlı ilaç listesi; bildirim ve tam alarm izni.
+- **`AddMedicineActivity`**: Tek dokunuşla **İlaç Kutusunu Tara** butonu kamerayı açar ve fotoğraf çekilince `/analyze-box`'a gönderip OCR sonucunu ve kutu rengini otomatik doldurur; isteğe bağlı galeriden fotoğraf seçimi. **Çoklu hatırlatma saati**: kullanıcı saat ekleyip çıkarabilir (ör. 08:00 ve 20:00); ilaç hem `SharedPreferences`'a hem `/medicines`'a `saatler` listesiyle kaydedilir ve her saat için ayrı alarm kurulur.
+- **`AlarmReceiver`**: Tetiklenen doz saatini (`extra_time`) alır, aynı saatin ertesi günkü alarmını otomatik kurar ve `AlarmSoundService`'i başlatır.
+- **`AlarmSoundService`**: İlaç vakti geldiğinde ön plan servisi olarak çalışır; kullanıcı **İçtim / 15 Dk Ertele / İçilmedi** butonlarından birine basana kadar alarm sesini döngüde çalar. Fotoğraflı ve kalıcı (ongoing) bildirim gösterir; kilitli ekran için tam ekran uyarı (full-screen intent) kullanır. Bildirimde ilacın adı, dozu ve **hangi saat dozu** olduğu yazar.
+- **`GrandmaAlertActivity`**: İlaç bilgisi + fotoğraf + ilgili doz saati, Türkçe TextToSpeech ile sesli hatırlatma; **İÇTİM / 15 Dk Ertele / İçmedim** butonları, alarm sesini durdurma. Seçim önce cihaza (`LocalLogStore`) kaydedilir, ardından `/logs`'a `planlanan_saat` ve tarihle gönderilir; sunucuya ulaşılamazsa kayıt cihazda kalır ve sonra yüklenir.
+- **`ReportActivity`**: Uygulama içi **Haftalık / Aylık Kullanım Raporu** ekranı. Üstteki sekme ve ok butonlarıyla geçmiş haftalara ve geçmiş aylara gidilebilir. Cihazdaki kayıtlar anında gösterilir, sunucu erişilebilirse kayıtlar birleştirilir (çevrimdışıyken de rapor görüntülenebilir); ekrana geri dönüldüğünde rapor tazelenir. Aylık raporda **renkli takvim ızgarası** (mavi: tüm dozlar içildi, turuncu: ertelenen doz var, kırmızı: içilmeyen doz var, nötr: kayıt yok), güne dokununca **gün detayı** (saat, ilaç adı, durum), aylık hafta listesi ve haftaya dokununca haftalık rapora geçiş bulunur. Raporlar **doz bazlıdır**; aynı ilaç + gün + saat için birden fazla kayıt varsa (ör. ertelendi → içildi) en son kayıt geçerli sayılır. Özet kartı, ilaç bazında çubuklar, dikkat gerektiren durumlar ve Türkçe rapor cümleleri gösterilir.
+- **`ReportPdfExporter`**: Görüntülenen haftalık/aylık raporu Android'in yerleşik `PdfDocument` altyapısıyla tasarımlı bir PDF'e dönüştürür (özet kartı, aylık takvim, ilaç bazlı çubuklar, dikkat gerektiren durumlar, dönem özeti). **Paylaş** butonuyla WhatsApp, e-posta, Drive vb. uygulamalara gönderilebilir.
+- **`AlarmHelper`**: İlacın tüm saatleri için ayrı günlük alarm kurar/iptal eder; test alarmını seçilen doz saatiyle planlar. Uygulama açılışta kayıtlı ilaçların alarmlarını yeniden kurar; Android 12+ için tam alarm izni istenir.
+- **`MedicineStorage`**: İlaç listesini (`time` + `times` alanlarıyla, eski kayıtlarla uyumlu) ve sunucu adresini cihazda saklar.
+- **`LocalLogStore`**: Kullanım kayıtlarını (`ilac_adi`, `tarih`, `planlanan_saat`, `durum`) cihazda doz bazında saklar; yüklenmemiş kayıtları `syncPendingLogs` ile sunucuya gönderir.
+- **`ApiClient`**: `checkHealth`, `discoverBaseUrl` (kayıtlı adres → UDP LAN keşfi → emülatör/USB → Render), `analyzeBox`, `registerMedicine` (tüm saatler), `sendLog` (planlanan saat ve tarih ile), `fetchLogs` çağrıları.
 
 ## 3. Gün: Kullanım Analizi ve Raporlama
 
@@ -207,9 +213,10 @@ Bu betik Android uygulamasının yaptığı çağrıların aynısını sırayla 
    ```
    (Wi-Fi ile bağlanacaksan aynı ağda olman yeterli; emülatör kullanıyorsan ayrıca bir şey yapmana gerek yok, uygulama adresi otomatik bulur.)
 3. Android uygulamasını aç; uygulama açılışta Python API'yi arka planda sessizce otomatik bulur ve bağlanır. (Bulamazsa birkaç saniyede bir tekrar dener; Flask'ın açık olduğundan emin ol.)
-4. **+ Yeni İlaç Ekle** → fotoğraf çek/seç → Python OpenCV + OCR ilaç adını okur → saati seç → kaydet.
-5. Listeden ilacı aç veya **Test Alarmı** ile 5 saniye içinde fotoğraflı bildirimi göster; bildirime tıklayıp **İçtim / 15 Dk Ertele / İçilmedi** seçeneklerinden birini işaretle. Bu durum `/logs`'a kaydedilir.
-6. `02_kullanim_analizi.ipynb` defterini çalıştır. Artık `data/logs.json` içinde gerçek kayıt olduğu için defter otomatik olarak **gerçek verileri** kullanır ve rapor/grafikleri günceller.
+4. Ana ekranda **Yeni İlaç Ekle** kartına dokun → **İlaç Kutusunu Tara** (tek buton) ile fotoğraf çek veya galeriden seç → ilaç adı ve kutu rengi otomatik dolsun → **Saat Ekle** ile birden fazla hatırlatma saati ekle (ör. 08:00 ve 20:00) → **Kaydet ve Hatırlatıcıyı Başlat**.
+5. Ana ekranda ilaç kartına dokunarak **İlaç Ekranı**'nı aç (çoklu saatte sıradaki doz saati seçilir); hatırlatıcıyı denemek için kartın sağ üstündeki **⋮ → Hatırlatıcıyı Dene** menüsünü kullan. Açılan ekranda **İÇTİM / 15 Dk Ertele / İçmedim** seçeneklerinden birini işaretle. Bu durum ilgili doz saatiyle birlikte `/logs`'a kaydedilir.
+6. Ana ekranda **Raporlar** kartına dokun → **Haftalık** veya **Aylık** sekmesini seç → ok butonlarıyla geçmiş haftalara/aylara git. Aylık raporda takvimde bir güne dokunarak gün detayını, listede bir haftaya dokunarak o haftanın haftalık raporunu aç. **Paylaş** butonuyla raporu PDF olarak gönder.
+7. `02_kullanim_analizi.ipynb` defterini çalıştır. Artık `data/logs.json` içinde gerçek kayıt olduğu için defter otomatik olarak **gerçek verileri** kullanır ve rapor/grafikleri günceller.
 
 ### Verileri Sıfırlama
 

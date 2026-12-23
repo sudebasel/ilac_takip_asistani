@@ -12,7 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.ilactakipasistani.R
 import com.example.ilactakipasistani.alarm.AlarmHelper
+import com.example.ilactakipasistani.data.LocalLogStore
 import com.example.ilactakipasistani.data.MedicineStorage
 import com.example.ilactakipasistani.network.ApiClient
 import java.util.concurrent.Executors
@@ -29,6 +29,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvEmptyState: TextView
+    private lateinit var tvMedicineCount: TextView
     private lateinit var rvMedicines: RecyclerView
     private lateinit var adapter: MedicineAdapter
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -51,28 +52,31 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvEmptyState = findViewById(R.id.tvEmptyState)
+        tvMedicineCount = findViewById(R.id.tvMedicineCount)
         rvMedicines = findViewById(R.id.rvMedicines)
 
-        val btnAddMedicine: Button = findViewById(R.id.btnAddMedicine)
-        val btnWeeklyReport: Button = findViewById(R.id.btnWeeklyReport)
+        val cardAddMedicine: View = findViewById(R.id.cardAddMedicine)
+        val cardReports: View = findViewById(R.id.cardReports)
 
         adapter = MedicineAdapter(
             items = emptyList(),
             onOpenGrandma = { med ->
                 val intent = Intent(this, GrandmaAlertActivity::class.java)
                 intent.putExtra(AlarmHelper.EXTRA_MEDICINE_ID, med.id)
+                intent.putExtra(AlarmHelper.EXTRA_TIME, AlarmHelper.nextTime(med.scheduleTimes))
                 startActivity(intent)
             },
             onTestAlarm = { med ->
-                AlarmHelper.scheduleTestInSeconds(this, med, seconds = 5)
+                val doseTime = AlarmHelper.nextTime(med.scheduleTimes)
+                AlarmHelper.scheduleTestInSeconds(this, med, doseTime, seconds = 5)
                 Toast.makeText(
                     this,
-                    "${med.name} için 5 saniye içinde fotoğraflı bildirim gelecek!",
+                    "${med.name} için hatırlatıcı birazdan gösterilecek (Saat $doseTime).",
                     Toast.LENGTH_LONG
                 ).show()
             },
             onDelete = { med ->
-                AlarmHelper.cancelAlarm(this, med.id)
+                AlarmHelper.cancelAlarm(this, med)
                 MedicineStorage.deleteById(this, med.id)
                 refreshList()
             }
@@ -81,11 +85,11 @@ class MainActivity : AppCompatActivity() {
         rvMedicines.layoutManager = LinearLayoutManager(this)
         rvMedicines.adapter = adapter
 
-        btnAddMedicine.setOnClickListener {
+        cardAddMedicine.setOnClickListener {
             startActivity(Intent(this, AddMedicineActivity::class.java))
         }
 
-        btnWeeklyReport.setOnClickListener {
+        cardReports.setOnClickListener {
             startActivity(Intent(this, ReportActivity::class.java))
         }
 
@@ -118,6 +122,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshList() {
         val list = MedicineStorage.getMedicines(this)
         adapter.updateData(list)
+        tvMedicineCount.text = "${list.size} ilaç"
         tvEmptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -127,10 +132,14 @@ class MainActivity : AppCompatActivity() {
 
         ioExecutor.execute {
             val workingUrl = ApiClient.discoverBaseUrl(MedicineStorage.getServerUrl(this))
+            if (workingUrl != null) {
+                MedicineStorage.setServerUrl(this, workingUrl)
+                // Çevrimdışıyken işaretlenen dozları sunucuya tamamla.
+                LocalLogStore.syncPendingLogs(applicationContext, workingUrl)
+            }
             runOnUiThread {
                 isCheckingConnection = false
                 if (workingUrl != null) {
-                    MedicineStorage.setServerUrl(this, workingUrl)
                     mainHandler.removeCallbacks(connectionRetryRunnable)
                 } else {
                     mainHandler.postDelayed(connectionRetryRunnable, 3000)
