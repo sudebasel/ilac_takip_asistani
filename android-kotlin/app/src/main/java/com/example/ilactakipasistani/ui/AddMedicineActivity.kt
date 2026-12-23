@@ -40,6 +40,8 @@ class AddMedicineActivity : AppCompatActivity() {
     private lateinit var btnPickGallery: Button
 
     private var isAnalyzing = false
+    @Volatile
+    private var isWarmingUp = false
     private var savedPhotoFile: File? = null
     private var pendingCameraFile: File? = null
     private var pendingCameraUri: Uri? = null
@@ -101,9 +103,11 @@ class AddMedicineActivity : AppCompatActivity() {
 
         btnBackAdd.setOnClickListener { finish() }
         renderTimeChips()
+        warmUpServer()
 
         btnTakePhoto.setOnClickListener {
             if (isAnalyzing) return@setOnClickListener
+            warmUpServer()
             val granted = ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.CAMERA
@@ -117,6 +121,7 @@ class AddMedicineActivity : AppCompatActivity() {
 
         btnPickGallery.setOnClickListener {
             if (isAnalyzing) return@setOnClickListener
+            warmUpServer()
             galleryLauncher.launch("image/*")
         }
 
@@ -218,6 +223,23 @@ class AddMedicineActivity : AppCompatActivity() {
         btnTakePhoto.text = if (busy) "İlaç Adı Okunuyor..." else "İlaç Kutusunu Tara"
     }
 
+    private fun warmUpServer() {
+        if (isWarmingUp) return
+        isWarmingUp = true
+        val savedUrl = MedicineStorage.getServerUrl(this)
+        val appContext = applicationContext
+        Thread {
+            try {
+                val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
+                if (workingUrl != null) {
+                    MedicineStorage.setServerUrl(appContext, workingUrl)
+                }
+            } finally {
+                isWarmingUp = false
+            }
+        }.start()
+    }
+
     private fun runOcrOnPhoto() {
         val file = savedPhotoFile
         if (file == null || !file.exists()) {
@@ -232,37 +254,42 @@ class AddMedicineActivity : AppCompatActivity() {
         tvOcrResult.text = "İlaç adı okunuyor, lütfen bekleyin..."
 
         ioExecutor.execute {
-            var baseUrl = savedUrl
-            var result = ApiClient.analyzeBox(baseUrl, file)
-            if (!result.success) {
-                val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
-                if (workingUrl != null) {
-                    MedicineStorage.setServerUrl(this, workingUrl)
-                    baseUrl = workingUrl
-                    result = ApiClient.analyzeBox(baseUrl, file)
+            val uploadFile = MedicineStorage.createUploadImage(applicationContext, file.absolutePath) ?: file
+            try {
+                var baseUrl = savedUrl
+                var result = ApiClient.analyzeBox(baseUrl, uploadFile)
+                if (!result.success) {
+                    val workingUrl = ApiClient.discoverBaseUrl(savedUrl)
+                    if (workingUrl != null) {
+                        MedicineStorage.setServerUrl(this, workingUrl)
+                        baseUrl = workingUrl
+                        result = ApiClient.analyzeBox(baseUrl, uploadFile)
+                    }
                 }
-            }
-            runOnUiThread {
-                isAnalyzing = false
-                setAnalyzingUi(false)
-                if (result.success) {
-                    detectedColorName = result.colorName
-                    detectedColorHex = result.colorHex
-                    serverFileName = result.serverFileName
-                    val readName = result.medicineName.trim()
-                    if (readName.isNotBlank()) {
-                        etMedicineName.setText(readName)
-                        val pct = (result.confidence * 100).toInt()
-                        tvOcrResult.text =
-                            "İlaç adı okundu: $readName\nOkuma doğruluğu: %$pct • Kutu rengi: ${result.colorName}"
+                runOnUiThread {
+                    isAnalyzing = false
+                    setAnalyzingUi(false)
+                    if (result.success) {
+                        detectedColorName = result.colorName
+                        detectedColorHex = result.colorHex
+                        serverFileName = result.serverFileName
+                        val readName = result.medicineName.trim()
+                        if (readName.isNotBlank()) {
+                            etMedicineName.setText(readName)
+                            val pct = (result.confidence * 100).toInt()
+                            tvOcrResult.text =
+                                "İlaç adı okundu: $readName\nOkuma doğruluğu: %$pct • Kutu rengi: ${result.colorName}"
+                        } else {
+                            tvOcrResult.text =
+                                "İlaç adı net okunamadı. Adı yukarıdaki alana elle yazabilirsiniz.\nKutu rengi: ${result.colorName}"
+                        }
                     } else {
                         tvOcrResult.text =
-                            "İlaç adı net okunamadı. Adı yukarıdaki alana elle yazabilirsiniz.\nKutu rengi: ${result.colorName}"
+                            "İlaç adı okunamadı. İnternet bağlantınızı kontrol edip tekrar deneyin veya adı elle yazın."
                     }
-                } else {
-                    tvOcrResult.text =
-                        "İlaç adı okunamadı. İnternet bağlantınızı kontrol edip tekrar deneyin veya adı elle yazın."
                 }
+            } finally {
+                if (uploadFile != file) uploadFile.delete()
             }
         }
     }

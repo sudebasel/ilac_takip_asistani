@@ -11,7 +11,7 @@ from typing import Any
 
 from flask import Flask, jsonify, request, send_from_directory
 
-from image_processor import analyze_image_file
+from image_processor import analyze_image_file, preload_ocr_engine
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("ILAC_DATA_DIR", str(BASE_DIR / "data"))).resolve()
@@ -24,6 +24,16 @@ for _dir in (DATA_DIR, UPLOADS_DIR, PREVIEWS_DIR):
     _dir.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
+
+
+def _warm_up_ocr() -> None:
+    try:
+        preload_ocr_engine()
+    except Exception:
+        pass
+
+
+threading.Thread(target=_warm_up_ocr, daemon=True).start()
 
 
 def _read_json(path: Path, default: Any) -> Any:

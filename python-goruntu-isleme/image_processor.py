@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ import numpy as np
 from rapidocr_onnxruntime import RapidOCR
 
 _OCR_ENGINE: RapidOCR | None = None
+_OCR_INIT_LOCK = threading.Lock()
 
 _IGNORED_KEYWORDS = {
     "mg",
@@ -49,8 +51,18 @@ _IGNORED_KEYWORDS = {
 def get_ocr_engine() -> RapidOCR:
     global _OCR_ENGINE
     if _OCR_ENGINE is None:
-        _OCR_ENGINE = RapidOCR()
+        with _OCR_INIT_LOCK:
+            if _OCR_ENGINE is None:
+                _OCR_ENGINE = RapidOCR(
+                    use_cls=False,
+                    det_limit_type="max",
+                    det_limit_side_len=960,
+                )
     return _OCR_ENGINE
+
+
+def preload_ocr_engine() -> None:
+    get_ocr_engine()
 
 
 def resize_max(image: np.ndarray, max_dim: int = 1000) -> np.ndarray:
@@ -153,6 +165,12 @@ def _clean_medicine_title(text: str) -> str:
         r"\b\d+\s*(mg|ml|mcg|gr|g|adet|tb|tablet|kapsül|kapsul)\b",
         "",
         text,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"(?<=[A-Za-zÇĞİÖŞÜçğıöşü])\s*\d+\s*(mg|ml|mcg|gr|g|adet|tb|tablet|kapsül|kapsul)\b",
+        "",
+        cleaned,
         flags=re.IGNORECASE,
     )
     cleaned = re.sub(r"[^A-Za-zÇĞİÖŞÜçğıöşü0-9\s\-+]", " ", cleaned)

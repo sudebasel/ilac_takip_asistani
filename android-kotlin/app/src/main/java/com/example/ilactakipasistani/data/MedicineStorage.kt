@@ -3,6 +3,8 @@ package com.example.ilactakipasistani.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import com.example.ilactakipasistani.model.MedicineItem
 import org.json.JSONArray
@@ -128,6 +130,76 @@ object MedicineStorage {
             }
         }
         return outFile
+    }
+
+    fun createUploadImage(context: Context, sourcePath: String): File? {
+        if (sourcePath.isBlank()) return null
+        val source = File(sourcePath)
+        if (!source.exists()) return null
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(sourcePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sampleSize = 1
+            while (bounds.outWidth / (sampleSize * 2) >= 1200 || bounds.outHeight / (sampleSize * 2) >= 1200) {
+                sampleSize *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = BitmapFactory.decodeFile(sourcePath, opts) ?: return null
+            var bmp = applyExifRotation(decoded, sourcePath)
+            val maxDim = 1000
+            val largest = maxOf(bmp.width, bmp.height)
+            if (largest > maxDim) {
+                val scale = maxDim.toFloat() / largest
+                val scaled = Bitmap.createScaledBitmap(
+                    bmp,
+                    (bmp.width * scale).toInt().coerceAtLeast(1),
+                    (bmp.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled != bmp) bmp.recycle()
+                bmp = scaled
+            }
+            val outFile = File(context.cacheDir, "ocr_upload_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(outFile).use { output ->
+                bmp.compress(Bitmap.CompressFormat.JPEG, 88, output)
+            }
+            bmp.recycle()
+            outFile
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun applyExifRotation(bitmap: Bitmap, path: String): Bitmap {
+        val orientation = try {
+            ExifInterface(path).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+        }
+        if (matrix.isIdentity) return bitmap
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated != bitmap) bitmap.recycle()
+        return rotated
     }
 
     fun decodeScaledBitmap(path: String, maxSize: Int = 900): Bitmap? {
